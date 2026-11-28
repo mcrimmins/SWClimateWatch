@@ -38,4 +38,12 @@ controls['streamflow-view-window'].value='1';controls['streamflow-view-window'].
 assert.equal(controls['streamflow-view-window'].value,'1','An explicit one-day flow selection remains available');
 controls['streamflow-view-window'].value='90';controls['streamflow-view-window'].dispatchEvent(new Event('change'));
 assert.equal(controls.compare.value,'single','The 90-day flow option must not change Map view');
+const sent=[];controls['streamflow-frame'].contentWindow.postMessage=m=>sent.push(m);
+let globalLatest='2026-11-25';parent.document={getElementById:id=>id==='connected-date'?{max:globalLatest}:null};
+controls.date.max='2025-09-30'; // An archive's local maximum must not define current conditions.
+controls['streamflow-panel'].open=true;controls['streamflow-panel'].dispatchEvent(new Event('toggle'));
+for(const fn of windowEvents.message||[])fn({origin:'https://example.test',source:controls['streamflow-frame'].contentWindow,data:{type:'swc:streamflow-ready'}});
+assert.equal(sent.at(-1).currentDate,'2026-11-25');
+globalLatest='2026-11-26';daily();
+assert.equal(sent.at(-1).currentDate,'2026-11-26','Changed catalog latest date must reach flood date guards even if the selected day stays fixed');
 console.log('PASS: seven-day flow default, unchanged single-day map, region-only changes, linked 30-day selection and explicit one-/90-day flow options.');

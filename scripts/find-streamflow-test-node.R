@@ -3,7 +3,8 @@ find_streamflow_test_node <- function(required=TRUE) {
   if(length(override)!=1L||is.na(override))stop("Set swc.streamflow.node to one Node executable path.")
   candidates<-if(nzchar(override))override else c(
     file.path("data/diagnostics/local-test-tools",if(.Platform$OS.type=="windows")"node.exe"else"node"),
-    unname(Sys.which("node")),file.path(Sys.getenv("ProgramFiles","C:/Program Files"),"nodejs/node.exe"),
+    unname(Sys.which("node")),unname(Sys.which("nodejs")),"/usr/bin/node-22",
+    file.path(Sys.getenv("ProgramFiles","C:/Program Files"),"nodejs/node.exe"),
     file.path(Sys.getenv("LOCALAPPDATA"),"Programs/nodejs/node.exe"),
     Sys.glob(file.path(Sys.getenv("ProgramFiles","C:/Program Files"),"WindowsApps","OpenAI.CodexPrimaryRuntime.*","dependencies/node/bin/node.exe")))
   candidates<-unique(candidates[nzchar(candidates)])

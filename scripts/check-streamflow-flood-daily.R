@@ -1,0 +1,24 @@
+source("R/streamflow-flood-daily.R")
+source("scripts/load-daily-explorer-connected.R")
+source("R/daily-explorer-connected-staging.R")
+status<-read.csv(file.path(flood_daily_root(),"workflow-status.csv"),stringsAsFactors=FALSE)
+print(status,row.names=FALSE)
+if(nrow(status)!=1L||status$status!="READY"||status$mode!="live"||status$run_date!=as.character(Sys.Date())||status$requests<1L||status$requests>6L)
+  stop("A complete current-day live flood refresh within the six-request budget is required before promotion; inspect workflow-status.csv.")
+release<-validate_flood_daily_release()
+for(d in c("site/daily-explorer","site/_site/daily-explorer")){
+  validate_connected_static(d);validate_streamflow_connected(d)
+  m<-jsonlite::read_json(file.path(d,"connected/streamflow-release.json"))
+  if(!isTRUE(m$flood_enabled)||!identical(as.integer(unlist(jsonlite::read_json(file.path(d,"connected/connected-release.json"))$archive_years)),c(2025L,2026L)))stop("Combined flood section or archive years missing.")
+  p<-jsonlite::read_json(file.path(d,"connected/streamflow/flood-context.json"))
+  if(p$built_utc!=release$built_utc||p$status!="READY"||p$daily_flow_cutoff!=m$cutoff)stop("Published flood snapshot differs from this daily release.")
+  catalog<-jsonlite::read_json(file.path(d,"connected/connected-catalog.json"))
+  for(f in unique(vapply(catalog$months,`[[`,character(1),"viewer"))){
+    file<-file.path(d,"connected",f);html<-rawToChar(readBin(file,"raw",n=file.info(file)$size))
+    if(!grepl('<details id="streamflow-panel" class="card streamflow-panel"><summary>Streamflow and flood context</summary>',html,fixed=TRUE)||
+       grepl('id="flood-availability"',html,fixed=TRUE))stop("Combined information must be inside one collapsed Streamflow iframe: ",f)
+  }
+}
+seals<-file.path(c("site/daily-explorer","site/_site/daily-explorer"),"connected/connected-release.json")
+stopifnot(length(unique(unname(tools::md5sum(seals))))==1L)
+message("PASS: one collapsed combined section, dated NOAA snapshots, all 32 gauges, both archive years and source/rendered seals.")

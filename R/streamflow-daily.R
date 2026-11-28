@@ -3,6 +3,7 @@
 streamflow_daily_root <- function() "data/diagnostics/streamflow-daily"
 streamflow_daily_enabled <- function() identical(tolower(Sys.getenv("SWC_STREAMFLOW")),"true")
 streamflow_daily_guard <- function() {
+  if(identical(tolower(Sys.getenv("SWC_STREAMFLOW_FLOOD")),"true")&&!streamflow_daily_enabled())stop("Flood context requires enabled Streamflow.")
   if(!identical(tolower(Sys.getenv("SWC_DAILY_CONNECTED")),"true"))stop("Streamflow requires the connected Daily Explorer.")
   source("R/daily-explorer-connected-publication.R",local=TRUE)
   connected_publication_guard(Sys.getenv("SWC_S3_DESTINATION"))
@@ -73,6 +74,10 @@ update_streamflow_daily <- function(today=Sys.Date(),run=NULL) {
   result$checked_utc<-format(Sys.time(),"%Y-%m-%dT%H:%M:%SZ",tz="UTC")
   write.csv(as.data.frame(result),file.path(root,"workflow-status.csv"),row.names=FALSE,na="")
   message(sprintf("Streamflow: %s; %d gauges through %s; %s requests (%.1fs). %s",result$status,result$gauges,result$cutoff,result$requests,result$seconds,note))
+  if(identical(tolower(Sys.getenv("SWC_STREAMFLOW_FLOOD")),"true")){
+    source("R/streamflow-flood-daily.R",local=TRUE)
+    result$flood_context<-update_flood_context_daily(today)
+  }
   result
 }
 stage_streamflow_connected <- function(output) {
@@ -86,9 +91,16 @@ stage_streamflow_connected <- function(output) {
   unlink(file.path(widget,"snapshot-seal.json"))
   for(f in c("index.html","streamflow.js","streamflow.css","streamflow-model.js","streamflow-explorer-model.js"))
     if(!file.copy(file.path("scripts/streamflow-assets",f),file.path(widget,f),overwrite=TRUE))stop("Missing Streamflow browser asset.")
+  flood_enabled<-identical(tolower(Sys.getenv("SWC_STREAMFLOW_FLOOD")),"true")
+  if(flood_enabled){source("R/streamflow-flood-daily.R",local=TRUE);stage_flood_context_widget(widget)}
   f<-file.path(widget,"index.html");html<-rawToChar(readBin(f,"raw",n=file.info(f)$size))
   html<-sub("Southwest Climate Watch · Local pilot","Southwest Climate Watch",html,fixed=TRUE,useBytes=TRUE)
   html<-sub("AZ/NM streamflow · Local review","AZ/NM streamflow · Southwest Climate Watch",html,fixed=TRUE,useBytes=TRUE)
+  if(flood_enabled){
+    html<-sub("<title>[^<]*</title>","<title>Streamflow and flood context</title>",html,useBytes=TRUE)
+    html<-sub("Southwest Climate Watch[^<]*Local pilot","Southwest Climate Watch",html,useBytes=TRUE)
+    html<-sub("Local review: NOAA flood context is a separately dated snapshot.","NOAA flood context is a separately dated snapshot.",html,fixed=TRUE,useBytes=TRUE)
+  }
   writeBin(charToRaw(html),f)
   status<-read.csv(file.path(streamflow_daily_root(),"workflow-status.csv"),stringsAsFactors=FALSE)
   if(nrow(status)!=1L)stop("Invalid daily Streamflow status.")
@@ -108,6 +120,7 @@ stage_streamflow_connected <- function(output) {
     '<label>Summary region<select id="streamflow-view-region"><option value="AZNM">Arizona + New Mexico</option><option value="AZ">Arizona</option><option value="NM">New Mexico</option></select></label></div>',
     '<p>Streamflow windows end on the Explorer date. The 7- and 30-day selections also update Map view; 90 days applies only to Streamflow. Archived dates outside the retained flow window are unavailable.</p>',
     '<iframe id="streamflow-frame" title="Streamflow map, linked gauge table and hydrographs"></iframe></details>')
+  if(flood_enabled)panel<-sub("<summary>Streamflow</summary>","<summary>Streamflow and flood context</summary>",panel,fixed=TRUE)
   pages<-list.files(output,pattern="index[.]html$",recursive=TRUE)
   pages<-pages[pages=="index.html"|grepl("^(current|months/[0-9]{4}-[0-9]{2})/index[.]html$",pages)]
   for(f in pages){
@@ -122,13 +135,18 @@ stage_streamflow_connected <- function(output) {
     html<-sub("</head>",paste0(head,"</head>"),html,fixed=TRUE,useBytes=TRUE)
     writeBin(charToRaw(html),path)
   }
-  jsonlite::write_json(list(schema_version=1L,start=p$start,cutoff=p$cutoff,gauges=32L,status=status$status),file.path(output,"streamflow-release.json"),auto_unbox=TRUE,pretty=TRUE)
+  jsonlite::write_json(list(schema_version=1L,start=p$start,cutoff=p$cutoff,gauges=32L,status=status$status,flood_enabled=flood_enabled),file.path(output,"streamflow-release.json"),auto_unbox=TRUE,pretty=TRUE)
   unique(c(pages,names,"streamflow-release.json",paste0("streamflow/",list.files(widget,recursive=TRUE))))
 }
 validate_streamflow_connected <- function(directory) {
   root<-file.path(directory,"connected")
   p<-streamflow_snapshot_check(file.path(root,"streamflow"))
   source("R/site-cache.R",local=TRUE);swc_cache_validate_app(file.path(root,"streamflow"))
+  release<-jsonlite::read_json(file.path(root,"streamflow-release.json"))
+  if(isTRUE(release$flood_enabled)){
+    source("R/streamflow-flood-context.R",local=TRUE)
+    validate_flood_context_viewer(file.path(root,"streamflow"),check_seal=FALSE)
+  }
   c<-jsonlite::read_json(file.path(root,"connected-catalog.json"))
   for(f in unique(c("index.html",vapply(c$months,`[[`,character(1),"viewer")))){
     path<-file.path(root,f);html<-rawToChar(readBin(path,"raw",n=file.info(path)$size))

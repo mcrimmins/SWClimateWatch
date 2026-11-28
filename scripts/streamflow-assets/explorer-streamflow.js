@@ -65,7 +65,15 @@ let ready=false,lastSent='',context=null,lastCompare=null,gauge=null,restored=fa
 function remember(){if(parent!==window)parent.postMessage({type:'swc:streamflow-host-state',token,open:panel.open,days:Number(select.value),region:region.value,gauge},origin);}
 function send(force=false){
   if(!panel.open||!ready||!context)return;
-  const m={type:'swc:streamflow-selection',date:context.date,days:Number(select.value),region:region.value},encoded=JSON.stringify(m);
+  const m={type:'swc:streamflow-selection',date:context.date,days:Number(select.value),region:region.value};
+  // Use the connected catalog's latest date, not the USGS cutoff: source
+  // products can legitimately lag by different amounts. Archives use this
+  // same global latest date rather than their month-local maximum.
+  let currentDate;
+  try{currentDate=parent.document.getElementById('connected-date')?.max;}catch(_){/* Standalone/sandboxed host. */}
+  if(!currentDate)currentDate=$('date')?.max;
+  if(/^\d{4}-\d{2}-\d{2}$/.test(currentDate||''))m.currentDate=currentDate;
+  const encoded=JSON.stringify(m);
   if(force||encoded!==lastSent){lastSent=encoded;flow.contentWindow.postMessage(m,origin);}
 }
 function activate(){

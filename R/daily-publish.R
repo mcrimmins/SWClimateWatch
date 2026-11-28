@@ -207,6 +207,10 @@ swc_daily_publish_summary_lines <- function(record, prism = NULL, snow = NULL,
   }
   if(is.list(streamflow)&&!identical(streamflow$status,"DISABLED"))lines<-c(lines,
     sprintf("Streamflow: %s; %d gauges through %s; %s requests (%.1fs).",streamflow$status,streamflow$gauges,streamflow$cutoff,streamflow$requests,streamflow$seconds))
+  if(is.list(streamflow$flood_context)&&!identical(streamflow$flood_context$status,"DISABLED")){
+    f<-streamflow$flood_context
+    lines<-c(lines,sprintf("Flood context: %s; %d NOAA matches, %d threshold sites, %d impact sites; %d requests, %d references refreshed (%.1fs).",f$status,f$matched,f$thresholds,f$impacts,f$requests,f$reference_refreshes,f$seconds))
+  }
   lines <- c(lines,swc_monthly_summary_line(monthly))
   if(is.list(nws_hazards)&&!identical(nws_hazards$status,"DISABLED"))lines<-c(lines,
     sprintf("NWS hazards: %s; %d events through %s; %d requests, %d refreshed, %d reused; %d stale, %d deferred; %d retries pending (%ss).",
@@ -696,7 +700,10 @@ run_swc_daily_publish <- function(
     storm_reports_update = swc_daily_publish_update_storm_reports,
     nws_hazards_update = swc_daily_publish_update_nws_hazards,
     streamflow_update = function(today) {
-      if(!identical(tolower(Sys.getenv("SWC_STREAMFLOW")),"true"))return(list(status="DISABLED"))
+      if(!identical(tolower(Sys.getenv("SWC_STREAMFLOW")),"true")){
+        if(identical(tolower(Sys.getenv("SWC_STREAMFLOW_FLOOD")),"true"))stop("Flood context requires Streamflow.")
+        return(list(status="DISABLED"))
+      }
       source("R/streamflow-daily.R",local=TRUE);update_streamflow_daily(today)
     }) {
   if (!is.logical(dry_run) || length(dry_run) != 1L || is.na(dry_run) ||
@@ -817,6 +824,7 @@ run_swc_daily_publish <- function(
     streamflow <- streamflow_update(today)
     if(!is.list(streamflow)||!streamflow$status%in%c("DISABLED","READY","PARTIAL","UNAVAILABLE"))stop("Invalid Streamflow update result.")
     if(streamflow$status%in%c("PARTIAL","UNAVAILABLE"))send("warning","Streamflow refresh incomplete; verified observations retain their dates. Automatic retries resume next run.")
+    if(is.list(streamflow$flood_context)&&streamflow$flood_context$status%in%c("PARTIAL","UNAVAILABLE"))send("warning","NOAA flood context is incomplete. Retained references and observations remain dated; automatic retries resume next run.")
     stage <- "SNODAS update"
     snow <- tryCatch(snow_update(today), error = function(error) {
       list(maps = list(status = "ERROR"), error = conditionMessage(error))

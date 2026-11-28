@@ -10,7 +10,7 @@ streamflow_explorer_sources <- function() {
   for(a in s$archives)if(!identical(a$release_md5,unname(tools::md5sum(file.path(a$directory,a$marker)))))stop("Accepted archive release changed; rebuild connected navigation first.")
   s
 }
-build_streamflow_explorer <- function() {
+build_streamflow_explorer <- function(flood_context=FALSE) {
   source("scripts/load-daily-explorer-connected.R",local=FALSE)
   streamflow_explorer_sources()
   source_root<-file.path(connected_explorer_root(),"preview")
@@ -24,6 +24,7 @@ build_streamflow_explorer <- function() {
   for(f in files){dir.create(dirname(file.path(target,f)),recursive=TRUE,showWarnings=FALSE);if(!file.copy(file.path(network,f),file.path(target,f),overwrite=TRUE))stop("Streamflow copy failed: ",f)}
   for(f in c("index.html","streamflow.js","streamflow.css","streamflow-model.js","streamflow-explorer-model.js"))
     if(!file.copy(file.path("scripts/streamflow-assets",f),file.path(target,f),overwrite=TRUE))stop("Missing streamflow UI: ",f)
+  if(flood_context){source("R/streamflow-flood-daily.R",local=TRUE);stage_flood_context_widget(target)}
   for(f in c("explorer-streamflow.js","explorer-streamflow.css"))file.copy(file.path("scripts/streamflow-assets",f),file.path(root,f),overwrite=TRUE)
   html<-paste(readLines(file.path(source_root,"index.html"),warn=FALSE),collapse="\n")
   controls<-paste0('<details id="streamflow-panel" class="card streamflow-panel"><summary>Streamflow</summary>',
@@ -32,11 +33,15 @@ build_streamflow_explorer <- function() {
     '<p>Use the Explorer date controls above. Streamflow windows end on that date. The 7- and 30-day selections also update Map view; the 90-day window applies to Streamflow only.</p>',
     '<iframe id="streamflow-frame" title="Streamflow map, linked gauge table and hydrographs"></iframe></details>')
   writeLines(controls,file.path(root,"streamflow-panel.html"),useBytes=TRUE)
+  if(flood_context){
+    controls<-sub("<summary>Streamflow</summary>","<summary>Streamflow and flood context</summary>",controls,fixed=TRUE)
+    writeLines(controls,file.path(root,"streamflow-panel.html"),useBytes=TRUE)
+  }
   html<-sub('</head>','<link rel="stylesheet" href="explorer-streamflow.css"><script src="explorer-streamflow.js" defer></script></head>',html,fixed=TRUE)
   writeLines(html,file.path(root,"index.html"),useBytes=TRUE)
   release_files<-c("index.html","streamflow-panel.html","explorer-streamflow.js","explorer-streamflow.css",paste0("streamflow/",list.files(target,recursive=TRUE)))
   hashes<-vapply(file.path(root,release_files),function(f)digest::digest(file=f,algo="sha256",serialize=FALSE),character(1))
-  jsonlite::write_json(list(local_streamflow_explorer=TRUE,start=p$start,end=p$cutoff,gauges=32L,
+  jsonlite::write_json(list(local_streamflow_explorer=TRUE,flood_enabled=flood_context,start=p$start,end=p$cutoff,gauges=32L,
     files=lapply(seq_along(release_files),function(i)list(path=release_files[i],sha256=hashes[i]))),file.path(root,"streamflow-release.json"),auto_unbox=TRUE,pretty=TRUE)
   validate_streamflow_explorer()
 }
@@ -49,6 +54,7 @@ validate_streamflow_explorer <- function() {
   panel<-paste(readLines(file.path(root,"streamflow-panel.html"),warn=FALSE),collapse="\n")
   if(!grepl('<details id="streamflow-panel"',panel,fixed=TRUE)||grepl('<details[^>]* open',panel)||grepl('<iframe[^>]* src=',panel))stop("Streamflow section must start closed and unloaded.")
   for(g in p$gauges){d<-jsonlite::read_json(file.path(root,"streamflow",g$hydrograph));stopifnot(identical(d$id,g$id),length(d$rows)==90L,d$rows[[1]]$date==r$start,d$rows[[90]]$date==r$end)}
+  if(isTRUE(r$flood_enabled)){source("R/streamflow-flood-context.R",local=TRUE);validate_flood_context_viewer(file.path(root,"streamflow"),check_seal=FALSE)}
   result<-data.frame(status="PASS",gauges=length(p$gauges),start=r$start,end=r$end,requests=0L,
     copied_bytes=sum(file.info(file.path(root,vapply(r$files,`[[`,character(1),"path")))$size))
   print(result,row.names=FALSE);invisible(result)
