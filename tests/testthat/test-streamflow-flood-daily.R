@@ -1,6 +1,23 @@
 flood_daily_project<-normalizePath(testthat::test_path("../.."),winslash="/",mustWork=TRUE)
 source(file.path(flood_daily_project,"R/streamflow-flood-daily.R"))
 withr::with_dir(flood_daily_project,source("R/streamflow-flood-transfer.R"))
+testthat::test_that("completed-run review accepts an explicit date without weakening live/status checks",{
+  today<-as.Date("2026-11-29")
+  report<-data.frame(status="READY",mode="live",run_date="2026-11-28",requests=1L)
+  testthat::expect_identical(flood_check_run_date(today=today),"2026-11-29")
+  testthat::expect_error(validate_flood_run_status(report,"2026-11-29"),"--run-date 2026-11-28")
+  expected<-flood_check_run_date(c("--run-date","2026-11-28"),today=today)
+  testthat::expect_true(validate_flood_run_status(report,expected))
+  report$status<-"PARTIAL"
+  testthat::expect_error(validate_flood_run_status(report,expected),"READY live")
+  report$status<-"READY";report$mode<-"cache_replay"
+  testthat::expect_error(validate_flood_run_status(report,expected),"READY live")
+  report$mode<-"live";report$requests<-7L
+  testthat::expect_error(validate_flood_run_status(report,expected),"six-request")
+  testthat::expect_error(flood_check_run_date(c("--run-date","2026-02-30"),today),"valid completed")
+  testthat::expect_error(flood_check_run_date(c("--run-date","2026-11-30"),today),"valid completed")
+  testthat::expect_error(flood_check_run_date(c("--ignore-date"),today),"Usage")
+})
 testthat::test_that("flood context is opt-in and seed paths exclude other datasets",{
   withr::local_envvar(c(SWC_STREAMFLOW_FLOOD="false"))
   testthat::expect_identical(update_flood_context_daily()$status,"DISABLED")

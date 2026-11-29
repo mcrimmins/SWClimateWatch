@@ -1,6 +1,23 @@
 # Bounded NOAA context for the existing Streamflow daily workflow.
 flood_daily_root <- function() "data/diagnostics/streamflow-flood-daily"
 flood_daily_enabled <- function() identical(tolower(Sys.getenv("SWC_STREAMFLOW_FLOOD")),"true")
+flood_check_run_date <- function(args=character(),today=Sys.Date()) {
+  if(!length(args))return(as.character(as.Date(today)))
+  if(length(args)!=2L||args[[1]]!="--run-date"||!grepl("^[0-9]{4}-[0-9]{2}-[0-9]{2}$",args[[2]]))
+    stop("Usage: Rscript scripts/check-streamflow-flood-daily.R [--run-date YYYY-MM-DD]")
+  date<-tryCatch(as.Date(args[[2]],format="%Y-%m-%d"),error=function(e)as.Date(NA))
+  if(is.na(date)||as.character(date)!=args[[2]]||date>as.Date(today))stop("Run date must be a valid completed/current calendar date.")
+  as.character(date)
+}
+validate_flood_run_status <- function(status,run_date=as.character(Sys.Date())) {
+  needed<-c("status","mode","run_date","requests")
+  if(!is.data.frame(status)||nrow(status)!=1L||!all(needed%in%names(status))||anyNA(status[needed]))stop("Invalid flood workflow status report.")
+  if(status$status!="READY"||status$mode!="live"||!is.numeric(status$requests)||!is.finite(status$requests)||status$requests<1L||status$requests>6L)
+    stop("A complete READY live flood refresh within the six-request budget is required; inspect workflow-status.csv.")
+  if(status$run_date!=run_date)stop("Flood report is for ",status$run_date,"; this check expects ",run_date,
+    ". To verify that completed run, use --run-date ",status$run_date,". No new refresh has been performed.")
+  invisible(TRUE)
+}
 flood_daily_guard <- function() {
   if(!identical(tolower(Sys.getenv("SWC_STREAMFLOW")),"true"))stop("Flood context requires Streamflow.")
   source("R/streamflow-daily.R",local=TRUE);streamflow_daily_guard()

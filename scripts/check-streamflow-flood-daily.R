@@ -1,11 +1,16 @@
 source("R/streamflow-flood-daily.R")
 source("scripts/load-daily-explorer-connected.R")
 source("R/daily-explorer-connected-staging.R")
+expected_date<-flood_check_run_date(commandArgs(trailingOnly=TRUE))
 status<-read.csv(file.path(flood_daily_root(),"workflow-status.csv"),stringsAsFactors=FALSE)
 print(status,row.names=FALSE)
-if(nrow(status)!=1L||status$status!="READY"||status$mode!="live"||status$run_date!=as.character(Sys.Date())||status$requests<1L||status$requests>6L)
-  stop("A complete current-day live flood refresh within the six-request budget is required before promotion; inspect workflow-status.csv.")
+validate_flood_run_status(status,expected_date)
 release<-validate_flood_daily_release()
+release_status<-read.csv(file.path(flood_daily_root(),"release/build-summary.csv"),stringsAsFactors=FALSE)
+validate_flood_run_status(release_status,expected_date)
+if(!identical(status$checked_utc,release$built_utc)||!identical(status$daily_flow_cutoff,release$daily_flow_cutoff)||
+   !identical(release_status$checked_utc,status$checked_utc))stop("Workflow report differs from the sealed completed release.")
+message("Verifying the completed live run dated ",expected_date,". This check does not refresh observations.")
 for(d in c("site/daily-explorer","site/_site/daily-explorer")){
   validate_connected_static(d);validate_streamflow_connected(d)
   m<-jsonlite::read_json(file.path(d,"connected/streamflow-release.json"))

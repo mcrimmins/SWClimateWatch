@@ -128,6 +128,18 @@ Rscript scripts/check-streamflow-flood-daily.R
 cat data/diagnostics/streamflow-flood-daily/workflow-status.csv
 ```
 
+The checker defaults to today's run date. When reviewing a completed run after
+midnight, specify its actual date explicitly, for example:
+
+```bash
+Rscript scripts/check-streamflow-flood-daily.R --run-date 2026-11-28
+```
+
+This verifies that completed run's READY/live status, request budget, sealed
+release, matching workflow timestamps and source/rendered files. It does not
+refresh NOAA observations or claim that yesterday's run happened today. A date
+mismatch alone does not mean the completed source refresh failed.
+
 Review the **standard** staging Daily Explorer, not the old isolated
 `streamflow-trial/` page. Check latest date, a prior date within 90 days and both
 completed archive years; verify the collapsed grouping, absent historical NOAA
