@@ -1,9 +1,11 @@
 source("R/streamflow-daily.R")
+source("R/streamflow-flood-daily.R")
+expected_run_date<-flood_check_run_date(commandArgs(trailingOnly=TRUE))
 source("scripts/load-daily-explorer-connected.R")
 source("R/daily-explorer-connected-staging.R")
 status<-read.csv(file.path(streamflow_daily_root(),"workflow-status.csv"),stringsAsFactors=FALSE)
 print(status,row.names=FALSE)
-if(nrow(status)!=1L||status$status!="READY"||status$cutoff!=as.character(Sys.Date()-1L))stop("Streamflow is not fully refreshed through yesterday; inspect workflow-status.csv before promotion.")
+if(nrow(status)!=1L||status$status!="READY"||status$cutoff!=as.character(as.Date(expected_run_date)-1L))stop("Streamflow is not fully refreshed through the completed day for run ",expected_run_date,"; inspect workflow-status.csv before promotion.")
 for(d in c("site/daily-explorer","site/_site/daily-explorer")){
   validate_connected_static(d)
   validate_streamflow_connected(d)

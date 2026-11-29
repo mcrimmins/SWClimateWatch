@@ -1,4 +1,5 @@
 source("R/streamflow-flood-daily.R")
+source("R/streamflow-daily.R")
 source("scripts/load-daily-explorer-connected.R")
 source("R/daily-explorer-connected-staging.R")
 expected_date<-flood_check_run_date(commandArgs(trailingOnly=TRUE))
