@@ -1,4 +1,5 @@
 source("R/wildfire-daily.R")
+source("scripts/load-daily-explorer-connected.R")
 args<-commandArgs(trailingOnly=TRUE)
 run_date<-if(length(args))as.Date(args[[1]])else Sys.Date()
 wildfire_daily_guard()

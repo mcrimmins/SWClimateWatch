@@ -69,3 +69,12 @@ testthat::test_that("exhausted budget retains valid zero counts and queues missi
  testthat::expect_error(wildfire_get("https://example.invalid/query",list(where="missing"),ctx),"budget")
  testthat::expect_length(ctx$pending,2L);testthat::expect_equal(ctx$requests,12L)
 })
+testthat::test_that("a fresh checker process loads all connected navigation helpers",{
+ checker<-parse("scripts/check-wildfire-daily.R")
+ script<-tempfile(fileext=".R");withr::defer(unlink(script))
+ prefix<-vapply(checker[1:2],function(x)paste(deparse(x),collapse="\n"),character(1))
+ writeLines(c(prefix,'source("R/daily-explorer-connected-staging.R")','stopifnot(is.function(connected_explorer_catalog), is.function(connected_static_catalog), is.function(validate_connected_static))','cat("CHECKER_LOADER_PASS\\n")'),script)
+ executable<-file.path(R.home("bin"),if(.Platform$OS.type=="windows")"Rscript.exe"else"Rscript")
+ output<-system2(executable,shQuote(script),stdout=TRUE,stderr=TRUE)
+ testthat::expect_null(attr(output,"status"));testthat::expect_true(any(grepl("CHECKER_LOADER_PASS",output,fixed=TRUE)))
+})
