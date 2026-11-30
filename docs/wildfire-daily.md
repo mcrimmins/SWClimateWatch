@@ -1,0 +1,137 @@
+# Wildfire daily integration — staging acceptance
+
+November 30, 2026. The user accepted the isolated staging wildfire trial. This
+increment adds wildfire to the standard connected Explorer and the normal daily
+workflow. Production promotion is not part of this test.
+
+## Behavior and limits
+
+- Explicit opt-in: `SWC_WILDFIRE=true`; requires connected Explorer, Streamflow,
+  storm reports and NWS hazards. Disabled deployments retain their existing behavior.
+- Update runs after the Explorer/event/Streamflow updates, before publication.
+- Historical source caches are reused. Current-water-year inputs refresh when
+  at least 12 hours old; required missing inputs download even during retry mode.
+- At most 12 HTTP attempts per run, with a 20-second request timeout. Successful
+  raw pages survive errors. Pending inputs take priority on subsequent runs;
+  obsolete date-specific request keys are dropped from the queue.
+- Candidates must pass the source validator and match requested year/date windows
+  before promotion. An incomplete refresh keeps the verified snapshot with its
+  cutoff and an explicit notice. Missing timeline coverage stays unavailable.
+  With no verified snapshot, publication stops instead of creating empty data.
+- Operational cache keeps the current and previous snapshots. The daily builder
+  removes its checked temporary work directory after validating the candidate;
+  this does not remove raw inputs, imported releases or recovery bundles.
+- Standard connected pages explicitly include the reviewed report/hazard assets,
+  labels, compact hover details, wildfire rows, centered display grids, shared
+  controls and consistent product headings. They are included in the owning
+  connected publication seal before render/upload. Data refresh and cache-only
+  publication are separate; publication does not make wildfire API requests.
+
+Reports: `data/processed/wildfire-daily/workflow-status.csv` and
+`data/processed/wildfire-daily/retry-pending.rds`. Daily log includes the cutoff,
+HTTP attempts, pending retries and measured elapsed time. The initial review
+runtime target is 180 seconds; the post-run check reports any overrun. Actual VM
+full-run timing is still to be measured. The earlier isolated preparation used
+six new requests, 85 KB and 41 seconds; that is not a daily live benchmark.
+
+## Laptop: tests
+
+```r
+setwd("C:/Users/Crimmins/RProjects/SWClimateWatch")
+source("scripts/test-wildfire-daily.R")
+source("scripts/test-wildfire-staging.R")
+```
+
+Local checks cover historical reuse, freshness, retry priority, budget exhaustion,
+valid zero counts, missing data, disabled/misconfigured runs, verified fallback,
+first-run failure, atomic promotion and standard-page assembly. Existing daily
+publish, connected publication and source-pilot regression suites also passed.
+
+## Laptop: commit and push
+
+Run each line separately in the terminal. Only this increment is staged.
+
+```text
+cd C:\Users\Crimmins\RProjects\SWClimateWatch
+git add .gitattributes R/wildfire-daily.R R/wildfire-pilot.R R/wildfire-staging.R R/daily-publish.R R/daily-explorer-connected-staging.R scripts/check-wildfire-daily.R scripts/test-wildfire-daily.R scripts/test-wildfire-daily-staging.sh scripts/production.env.example tests/testthat/test-wildfire-daily.R docs/wildfire-daily.md
+git diff --cached --stat
+git diff --cached --check
+git commit -m "Integrate wildfire events into standard Explorer and daily updates"
+git push origin codex/historic-monthly-pilot
+git rev-parse HEAD
+```
+
+No additional cache transfer is needed: the VM already has the verified public
+wildfire seed and the accepted trial's newer raw caches. Keep those caches.
+
+## VM: check out staging source
+
+Use the new laptop hash, not the previous staging-trial hash. This block holds
+only the staging lock and preserves tracked local edits in a stash. It does
+not touch production or apply old generated-page stashes to the new code.
+
+```bash
+cd /home/crimmins/RProjects/SWClimateWatch-staging
+(
+  set -euo pipefail
+  expected_commit=PASTE_NEW_LAPTOP_COMMIT_HASH_HERE
+  [[ "$expected_commit" =~ ^[0-9a-f]{40}$ ]] || { echo 'STOP: replace expected_commit with the new laptop hash.'; exit 1; }
+  exec 9>/home/crimmins/.local/state/swclimatewatch-staging/daily.lock
+  flock -n 9 || { echo 'STOP: another staging job is running.'; exit 1; }
+  git fetch origin codex/historic-monthly-pilot
+  test "$(git rev-parse FETCH_HEAD)" = "$expected_commit"
+  git stash push -m "Preserve staging tracked changes before daily wildfire integration"
+  test -z "$(git status --porcelain --untracked-files=no)"
+  git switch --detach "$expected_commit"
+  test "$(git rev-parse HEAD)" = "$expected_commit"
+  git log -1 --oneline
+  test -f scripts/test-wildfire-daily-staging.sh
+  echo 'PASS: staging daily wildfire checkout ready.'
+)
+```
+
+After that succeeds:
+
+```bash
+cd /home/crimmins/RProjects/SWClimateWatch-staging
+bash -n scripts/test-wildfire-daily-staging.sh && bash scripts/test-wildfire-daily-staging.sh
+```
+
+This runs tests, creates a temporary configuration enabling wildfire for this
+process, invokes the normal readiness check and **full daily runner**, then
+checks the new workflow report, standard source/rendered pages, shared layout,
+seals and both imported archive markers. The runner owns the staging daily lock;
+no nested lock is held over it. Another staging job causes a stop, not concurrent
+publication. The wrapper verifies that a new report was actually written.
+Production and permanent environment files are unchanged.
+
+## Review and required evidence
+
+Review the normal page, not the isolated trial:
+<https://cales.arizona.edu/climate/watch-staging/pages/daily-explorer.html>
+and the full-screen entry:
+<https://cales.arizona.edu/climate/watch-staging/daily-explorer/connected/index.html>.
+
+Check current dates, both archive years, Reports/Hazards/Fires/High flow rows,
+formatted hover details, short-window alignment, 7/30-day display grids,
+product headings, jump links and wildfire activity/type/size filters. Summary
+windows still end on the selected date; display grids center on it.
+
+Acceptance requires a completed `READY`, `mode=live` refresh within the
+12-request budget, zero pending retries, source/rendered validation and visual
+approval. A `PARTIAL` run is safe to inspect but needs investigation/retry
+before promotion. To verify a completed run after midnight, supply its explicit
+Phoenix run date; doing so does not fetch data or claim a new refresh:
+
+```bash
+cd /home/crimmins/RProjects/SWClimateWatch-staging
+set -a
+source /home/crimmins/.config/swclimatewatch/staging.env
+set +a
+export SWC_WILDFIRE=true SWC_DAILY_CONNECTED=true SWC_STREAMFLOW=true SWC_NWS_HAZARDS=true SWC_STORM_REPORTS=true
+Rscript scripts/check-wildfire-daily.R 2026-11-30
+cat data/processed/wildfire-daily/workflow-status.csv
+```
+
+Use the actual completed run date if different. Production promotion and
+permanent scheduled opt-in remain separate, pending this acceptance.

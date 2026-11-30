@@ -33,24 +33,28 @@ wildfire_context <- function(download=TRUE,refresh=FALSE) {
 wildfire_get <- function(url,params=list(),ctx) {
   req<-do.call(httr2::req_url_query,c(list(httr2::request(url)),c(list(f="json"),params)))
   key<-digest::digest(req$url,algo="sha256",serialize=FALSE)
+  ctx$seen<-union(ctx$seen,key)
   dir<-"data/raw/wildfire-pilot";dir.create(dir,recursive=TRUE,showWarnings=FALSE)
   path<-file.path(dir,paste0(key,".json"));marker<-paste0(path,".rds")
   meta<-if(file.exists(marker))tryCatch(readRDS(marker),error=function(e)NULL)else NULL
   valid<-file.exists(path)&&is.list(meta)&&identical(meta$url,req$url)&&
     identical(meta$sha256,digest::digest(file=path,algo="sha256",serialize=FALSE))
   start<-Sys.time();reuse<-valid&&!ctx$refresh
+  if(is.function(ctx$policy))reuse<-ctx$policy(key,valid,meta)
+  limit<-if(is.null(ctx$max_requests))60L else ctx$max_requests
+  if(!reuse&&ctx$download&&ctx$requests>=limit){ctx$pending<-union(ctx$pending,key);if(valid)reuse<-TRUE else stop("Wildfire request budget reached; missing input queued for retry.")}
   if(!reuse){
     if(!ctx$download)stop("Verified wildfire cache missing; enable options(swc.wildfire.download=TRUE).")
-    if(ctx$requests>=60L)stop("Wildfire pilot reached its 60-request safety limit; cached pages retained for resume.")
+    if(ctx$requests>=limit)stop("Wildfire request safety limit reached; cached pages retained for resume.")
     ctx$requests<-ctx$requests+1L
-    req<-httr2::req_timeout(httr2::req_user_agent(req,"SWClimateWatch-local-wildfire-pilot"),60)
-    response<-httr2::req_perform(req);raw<-httr2::resp_body_raw(response)
-    x<-jsonlite::fromJSON(rawToChar(raw),simplifyVector=FALSE)
-    if(!is.null(x$error))stop("NIFC query failed: ",jsonlite::toJSON(x$error,auto_unbox=TRUE))
+    req<-httr2::req_timeout(httr2::req_user_agent(req,"SWClimateWatch-local-wildfire-pilot"),if(is.null(ctx$timeout))60 else ctx$timeout)
+    response<-tryCatch(httr2::req_perform(req),error=function(e){ctx$pending<-union(ctx$pending,key);stop(e)});raw<-httr2::resp_body_raw(response)
+    x<-tryCatch(jsonlite::fromJSON(rawToChar(raw),simplifyVector=FALSE),error=function(e){ctx$pending<-union(ctx$pending,key);stop(e)})
+    if(!is.null(x$error)){ctx$pending<-union(ctx$pending,key);stop("NIFC query failed: ",jsonlite::toJSON(x$error,auto_unbox=TRUE))}
     tmp<-tempfile(tmpdir=dir);on.exit(unlink(tmp),add=TRUE);writeBin(raw,tmp)
     if(!file.copy(tmp,path,overwrite=TRUE))stop("Cannot retain wildfire source cache.")
     meta<-list(url=req$url,sha256=digest::digest(file=path,algo="sha256",serialize=FALSE),fetched_utc=wildfire_utc())
-    saveRDS(meta,marker)
+    saveRDS(meta,marker);ctx$pending<-setdiff(ctx$pending,key)
   }else x<-jsonlite::read_json(path)
   if(!is.null(x$error))stop("Cached NIFC error response.")
   ctx$rows[[length(ctx$rows)+1L]]<-data.frame(url=req$url,cached=reuse,bytes=file.info(path)$size,
@@ -180,10 +184,10 @@ wildfire_assets <- function(root) {
   dir.create(file.path(root,"images"),showWarnings=FALSE)
   file.copy(list.files(file.path(lib,"images"),full.names=TRUE),file.path(root,"images"),overwrite=TRUE)
 }
-build_wildfire_pilot <- function(download=TRUE,refresh=FALSE,cases=wildfire_cases(),root=wildfire_root()) {
+build_wildfire_pilot <- function(download=TRUE,refresh=FALSE,cases=wildfire_cases(),root=wildfire_root(),context=NULL,retain_work=TRUE) {
   if(!grepl("^data/diagnostics/[A-Za-z0-9_/-]+$",root)||any(strsplit(root,"/",fixed=TRUE)[[1]]%in%c(".","..")))stop("Wildfire review output must remain under data/diagnostics.")
   stopifnot(nrow(cases)>0L,!anyDuplicated(cases$id),all(grepl("^[a-z0-9-]+$",cases$id)))
-  started<-Sys.time();ctx<-wildfire_context(download,refresh);src<-wildfire_sources()
+  started<-Sys.time();ctx<-if(is.null(context))wildfire_context(download,refresh)else context;src<-wildfire_sources()
   dir.create(root,recursive=TRUE,showWarnings=FALSE)
   # Build separately; source failure cannot replace the last accepted local viewer.
   work<-tempfile("build-",tmpdir=root);dir.create(work);dir.create(file.path(work,"cases"))
@@ -196,7 +200,7 @@ build_wildfire_pilot <- function(download=TRUE,refresh=FALSE,cases=wildfire_case
   pf<-c("OBJECTID","poly_IRWINID","poly_PolygonDateTime","poly_DateCurrent","poly_GISAcres","poly_MapMethod")
   report<-list();catalog<-list();excluded<-list()
   for(i in seq_len(nrow(cases))){
-    case<-cases[i,];current<-case$id=="current";url<-src[[if(current)"current"else"incidents"]]
+    case<-cases[i,];ctx$case_id<-case$id;current<-case$id=="current";url<-src[[if(current)"current"else"incidents"]]
     t<-Sys.time();r0<-length(ctx$rows)
     message("Wildfire pilot: ",case$label,"; AZ/NM origin, wildfires and prescribed fires.")
     features<-wildfire_query(url,wildfire_where(case,current=current),fields,ctx,TRUE)
@@ -270,7 +274,13 @@ build_wildfire_pilot <- function(download=TRUE,refresh=FALSE,cases=wildfire_case
   old<-if(file.exists(history))read.csv(history,stringsAsFactors=FALSE)else summary[FALSE,]
   write.csv(rbind(old,summary),history,row.names=FALSE)
   print(summary,row.names=FALSE)
-  message("Local wildfire pilot only. No site, staging, production or daily settings changed.")
+  if(is.function(ctx$policy))message("Prepared verified wildfire cache candidate; site publication follows separately.")else message("Local wildfire pilot only. No site, staging, production or daily settings changed.")
+  if(!retain_work){
+    parent<-paste0(normalizePath(root,winslash="/",mustWork=TRUE),"/")
+    target<-normalizePath(work,winslash="/",mustWork=TRUE)
+    if(!startsWith(target,parent)||!grepl("^build-[a-f0-9]+$",basename(target)))stop("Unsafe temporary wildfire work directory.")
+    unlink(target,recursive=TRUE)
+  }
   invisible(list(directory=viewer,summary=summary,coverage=do.call(rbind,report)))
 }
 wildfire_seal <- function(root) {

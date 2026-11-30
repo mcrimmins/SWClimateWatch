@@ -85,10 +85,16 @@ build_connected_static <- function(current,archive,output=file.path(current,"con
     flow_files<-stage_streamflow_connected(output)
     seals[flow_files]<-unname(tools::md5sum(file.path(output,flow_files)))
   }
+  wildfire_enabled<-identical(tolower(Sys.getenv("SWC_WILDFIRE")),"true")
+  if(wildfire_enabled){
+    source("R/wildfire-daily.R",local=TRUE)
+    wildfire_files<-stage_wildfire_connected(output)
+    seals[wildfire_files]<-unname(tools::md5sum(file.path(output,wildfire_files)))
+  }
   dependencies<-c("daily-data.json","explorer.js",vapply(names(archives),function(id)paste0("archive/",id,"/",archives[[id]]$marker),character(1)))
   hashes<-unname(tools::md5sum(file.path(current,dependencies)))
   if(anyNA(hashes))stop("Connected trial requires the accepted archive beside the current viewer.")
-  manifest<-list(schema_version=1L,streamflow_enabled=streamflow_enabled,operational=publication,code_commit=Sys.getenv("SWC_CONNECTED_RELEASE_COMMIT",""),archive_years=unname(vapply(archives,`[[`,integer(1),"year")),files=unname(lapply(names(seals),function(p)list(path=p,md5=seals[[p]]))),
+  manifest<-list(schema_version=1L,wildfire_enabled=wildfire_enabled,streamflow_enabled=streamflow_enabled,operational=publication,code_commit=Sys.getenv("SWC_CONNECTED_RELEASE_COMMIT",""),archive_years=unname(vapply(archives,`[[`,integer(1),"year")),files=unname(lapply(names(seals),function(p)list(path=p,md5=seals[[p]]))),
     dependencies=unname(lapply(seq_along(dependencies),function(i)list(path=dependencies[i],md5=hashes[i]))))
   weather_write_json(manifest,file.path(output,"connected-release.json"))
   validate_connected_static(current)
@@ -103,6 +109,7 @@ validate_connected_static <- function(directory) {
     source("R/streamflow-daily.R",local=TRUE)
     validate_streamflow_connected(directory)
   }
+  if(isTRUE(m$wildfire_enabled)){source("R/wildfire-daily.R",local=TRUE);validate_wildfire_connected(directory)}
   c<-jsonlite::read_json(file.path(root,"connected-catalog.json"))
   if(!is.null(m$archive_years)) {
     archive_dirs<-file.path(directory,"archive",paste0("wy",unlist(m$archive_years)))

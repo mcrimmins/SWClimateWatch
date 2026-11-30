@@ -116,7 +116,7 @@ swc_daily_publish_summary_lines <- function(record, prism = NULL, snow = NULL,
                                             stations = NULL, validation = NULL,
                                             failed_stage = NULL,
                                             destination = swc_daily_publish_live_destination(),
-                                            explorer = NULL, weather = NULL, monthly = NULL, interactive = NULL, storm_reports = NULL, nws_hazards = NULL, streamflow = NULL) {
+                                            explorer = NULL, weather = NULL, monthly = NULL, interactive = NULL, storm_reports = NULL, nws_hazards = NULL, streamflow = NULL, wildfire = NULL) {
   status <- switch(record$status[[1L]],
                    PUBLISHED = "Published", PREVIEW = "Preview complete",
                    SKIPPED_UNCHANGED = "Update complete; upload skipped",
@@ -205,6 +205,8 @@ swc_daily_publish_summary_lines <- function(record, prism = NULL, snow = NULL,
         sprintf("Weather means (7/30 days): %d periods, %d maps; %d built, %d reused; %d deferred, %d unavailable (%s).",
           means$periods,means$maps,means$built,means$reused,means$deferred,means$unavailable,swc_publish_elapsed(means$seconds)))
   }
+  if(is.list(wildfire)&&!identical(wildfire$status,"DISABLED"))lines<-c(lines,
+    sprintf("Wildfire: %s through %s; %d requests, %d retries pending (%.1fs).",wildfire$status,wildfire$cutoff,wildfire$requests,wildfire$retry_pending,wildfire$seconds))
   if(is.list(streamflow)&&!identical(streamflow$status,"DISABLED"))lines<-c(lines,
     sprintf("Streamflow: %s; %d gauges through %s; %s requests (%.1fs).",streamflow$status,streamflow$gauges,streamflow$cutoff,streamflow$requests,streamflow$seconds))
   if(is.list(streamflow$flood_context)&&!identical(streamflow$flood_context$status,"DISABLED")){
@@ -705,6 +707,10 @@ run_swc_daily_publish <- function(
         return(list(status="DISABLED"))
       }
       source("R/streamflow-daily.R",local=TRUE);update_streamflow_daily(today)
+    },
+    wildfire_update = function(today) {
+      if(!identical(tolower(Sys.getenv("SWC_WILDFIRE")),"true"))return(list(status="DISABLED"))
+      source("R/wildfire-daily.R",local=TRUE);update_wildfire_daily(today)
     }) {
   if (!is.logical(dry_run) || length(dry_run) != 1L || is.na(dry_run) ||
       !is.logical(force_publish) || length(force_publish) != 1L ||
@@ -749,14 +755,14 @@ run_swc_daily_publish <- function(
     if (!dry_run) swc_ntfy_send_safe(event, message, notify = notify)
     invisible(NULL)
   }
-  prism <- snow <- stations <- explorer <- weather <- monthly <- interactive <- publication <- storm_reports <- nws_hazards <- streamflow <- NULL
+  prism <- snow <- stations <- explorer <- weather <- monthly <- interactive <- publication <- storm_reports <- nws_hazards <- streamflow <- wildfire <- NULL
   finish <- function(event, failed_stage = NULL) {
     record$elapsed_seconds <<- round(as.numeric(difftime(
       Sys.time(), started, units = "secs")), 3)
     lines <- swc_daily_publish_summary_lines(
       record, prism, snow, stations,
       if (is.list(publication)) publication$validation else NULL,
-      failed_stage = failed_stage, destination = destination, explorer = explorer, weather = weather, monthly = monthly, interactive = interactive,storm_reports=storm_reports,nws_hazards=nws_hazards,streamflow=streamflow)
+      failed_stage = failed_stage, destination = destination, explorer = explorer, weather = weather, monthly = monthly, interactive = interactive,storm_reports=storm_reports,nws_hazards=nws_hazards,streamflow=streamflow,wildfire=wildfire)
     message(paste(lines, collapse = "\n"))
     if (!is.null(event)) send(event, paste(lines, collapse = "\n"))
     lines
@@ -825,6 +831,11 @@ run_swc_daily_publish <- function(
     if(!is.list(streamflow)||!streamflow$status%in%c("DISABLED","READY","PARTIAL","UNAVAILABLE"))stop("Invalid Streamflow update result.")
     if(streamflow$status%in%c("PARTIAL","UNAVAILABLE"))send("warning","Streamflow refresh incomplete; verified observations retain their dates. Automatic retries resume next run.")
     if(is.list(streamflow$flood_context)&&streamflow$flood_context$status%in%c("PARTIAL","UNAVAILABLE"))send("warning","NOAA flood context is incomplete. Retained references and observations remain dated; automatic retries resume next run.")
+    stage <- "wildfire update"
+    wildfire <- wildfire_update(today)
+    if(!is.list(wildfire)||!wildfire$status%in%c("DISABLED","READY","PARTIAL","UNAVAILABLE"))stop("Invalid wildfire update result.")
+    if(wildfire$status=="UNAVAILABLE")stop("No verified wildfire snapshot; publication stopped.")
+    if(wildfire$status=="PARTIAL")send("warning","Wildfire refresh incomplete; verified dates and coverage notices remain explicit. Automatic retries resume next run.")
     stage <- "SNODAS update"
     snow <- tryCatch(snow_update(today), error = function(error) {
       list(maps = list(status = "ERROR"), error = conditionMessage(error))
@@ -880,7 +891,7 @@ run_swc_daily_publish <- function(
     stage <- "site publication"
     current <- site_fingerprint()
     previous <- swc_daily_publish_read_marker(marker_path)
-    changed <- isTRUE(force_publish) || (is.list(streamflow) && streamflow$status %in% c("READY","PARTIAL")) || is.null(previous) ||
+    changed <- isTRUE(force_publish) || (is.list(wildfire) && wildfire$status %in% c("READY","PARTIAL")) || (is.list(streamflow) && streamflow$status %in% c("READY","PARTIAL")) || is.null(previous) ||
       !identical(current, previous)
     record$site_changed <- changed
     if (!changed) {
@@ -888,7 +899,7 @@ run_swc_daily_publish <- function(
       message("Site source is unchanged since the last successful sync; upload skipped.")
       lines <- finish("success")
       return(invisible(list(status = record$status, prism = prism,
-                            snow = snow, stations = stations, explorer = explorer, weather = weather, monthly = monthly, interactive = interactive,storm_reports=storm_reports,nws_hazards=nws_hazards,streamflow=streamflow,
+                            snow = snow, stations = stations, explorer = explorer, weather = weather, monthly = monthly, interactive = interactive,storm_reports=storm_reports,nws_hazards=nws_hazards,streamflow=streamflow,wildfire=wildfire,
                             destination = destination,
                             published = FALSE,
                             elapsed_seconds = record$elapsed_seconds,
@@ -913,7 +924,7 @@ run_swc_daily_publish <- function(
     }
     lines <- finish(if (dry_run) NULL else "success")
     invisible(list(status = record$status, prism = prism, snow = snow,
-                   stations = stations, explorer = explorer, weather = weather, monthly = monthly, interactive = interactive,storm_reports=storm_reports,nws_hazards=nws_hazards,streamflow=streamflow,
+                   stations = stations, explorer = explorer, weather = weather, monthly = monthly, interactive = interactive,storm_reports=storm_reports,nws_hazards=nws_hazards,streamflow=streamflow,wildfire=wildfire,
                    destination = destination,
                    published = record$published,
                    validation = if (is.list(publication)) publication$validation

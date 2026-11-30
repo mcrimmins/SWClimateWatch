@@ -12,3 +12,5 @@ scripts/test-nws-hazards-daily-staging.sh text eol=lf
 scripts/test-daily-explorer-archive-staging.sh text eol=lf
 scripts/test-daily-explorer-wy2025-staging.sh text eol=lf
 scripts/production.env.example text eol=lf
+
+scripts/test-wildfire-daily-staging.sh text eol=lf

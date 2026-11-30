@@ -76,8 +76,8 @@ wildfire_timeline_html <- function(html,trial){
  for(hook in c('id="show-report-row"','id="show-hazard-row"','class="event-row-labels"','id="hazard-frame"','id="hazard-timeline-detail"','id="hazard-timeline-legend"'))if(!grepl(hook,html,fixed=TRUE))stop("Missing reviewed timeline hook: ",hook)
  html
 }
-wildfire_stage_pages <- function(original,output,base="/climate/watch-staging/daily-explorer/"){
- trial<-paste0(base,"wildfire-trial/");catalog<-jsonlite::read_json(file.path(original,"connected-catalog.json"))
+wildfire_stage_pages <- function(original,output,base="/climate/watch-staging/daily-explorer/",entry="wildfire-trial"){
+ trial<-paste0(base,entry,"/");catalog<-jsonlite::read_json(file.path(original,"connected-catalog.json"))
  pages<-unique(c("index.html","current/index.html",vapply(catalog$months,`[[`,character(1),"viewer")))
  for(f in pages){
   html<-wildfire_read(file.path(original,f));target<-file.path(output,f)
