@@ -1,0 +1,10 @@
+source("R/wildfire-pilot.R")
+wildfire_assessment_context<-wildfire_context(
+  download=!identical(getOption("swc.wildfire.download",TRUE),FALSE),refresh=isTRUE(getOption("swc.wildfire.refresh",FALSE)))
+wildfire_assessment<-assess_wildfire_sources(wildfire_assessment_context)
+dir.create(wildfire_root(),recursive=TRUE,showWarnings=FALSE)
+write.csv(wildfire_assessment$inventory,file.path(wildfire_root(),"source-inventory.csv"),row.names=FALSE)
+write.csv(wildfire_assessment$coverage,file.path(wildfire_root(),"year-coverage.csv"),row.names=FALSE)
+write.csv(do.call(rbind,wildfire_assessment_context$rows),file.path(wildfire_root(),"assessment-requests.csv"),row.names=FALSE)
+print(wildfire_assessment$coverage,row.names=FALSE)
+message("Source availability counts only; not completeness against all fires or a daily status history.")

@@ -1,0 +1,5 @@
+source("R/wildfire-staging.R")
+args<-commandArgs(trailingOnly=TRUE)
+if(length(args)!=1L)stop("Supply the wildfire seed archive path.")
+streamflow_staging_guard()
+import_wildfire_seed(args[[1]])

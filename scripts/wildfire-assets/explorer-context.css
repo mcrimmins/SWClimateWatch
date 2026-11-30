@@ -1,0 +1,11 @@
+.context-day{display:flex!important;align-items:center;justify-content:center;flex:0 0 18px;height:18px;width:100%;font-size:10px;line-height:16px;font-weight:700;border-top:1px solid #dce5e8;box-sizing:border-box}.context-day-fire{color:#a34824;background:#fff3e9}.context-day-flow{color:#236d91;background:#eaf4fa}.context-row-labels{position:absolute;left:0;bottom:23px;display:flex;flex-direction:column;font-size:9px;font-weight:650}.context-row-labels span{height:18px;display:flex;align-items:center}.context-label-fire{color:#a34824}.context-label-flow{color:#236d91}.has-context-rows .event-row-labels{bottom:50px}.has-context-rows .timeline{min-height:232px}.has-context-rows .day{min-height:210px}.has-context-rows.hide-reports .day,.has-context-rows.hide-hazards .day{min-height:178px}.has-context-rows.hide-reports.hide-hazards .day{min-height:146px}.context-tip{font-size:11px}.event-timeline-tooltip{overflow:auto}.context-tip dl{gap:2px 8px}#wildfire-panel>summary{font-weight:700;cursor:pointer}#wildfire-frame{display:block;max-width:100%}
+
+.has-context-rows .event-row-labels,.has-context-rows .context-row-labels{top:0;bottom:auto;height:100%;display:block;pointer-events:none}.has-context-rows .event-row-labels span,.has-context-rows .context-row-labels span{position:absolute;left:0;height:18px;white-space:nowrap}
+
+/* Consistent product headings; method and nested disclosures retain their own scale. */
+details.card.explorer-product{padding:18px 20px;margin-top:18px;margin-bottom:18px}
+details.card.explorer-product>summary{font-family:inherit;font-size:18px;font-weight:650;line-height:1.5;color:#283d46;cursor:pointer}
+details.card.explorer-product>summary .product-heading-title{font:inherit;color:inherit}
+details.card.explorer-product>summary .product-heading-meta{font-size:12px;font-weight:400;color:#617b87;margin-left:12px;white-space:normal}
+details.card.explorer-product>summary .product-heading-legacy{display:none}
+@media(max-width:640px){details.card.explorer-product{padding:14px 16px}details.card.explorer-product>summary{font-size:16px}details.card.explorer-product>summary .product-heading-meta{display:block;margin-left:18px;margin-top:3px}}
