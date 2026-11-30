@@ -7,6 +7,18 @@ accepted Streamflow/flood snapshot. It uploads only a separate
 production operation, permanent environment change or automatic wildfire update
 is part of this procedure.
 
+November 30 correction: the first trial reused legacy connected-page markup
+that omitted the hazard timeline controller and row-label wrapper. Passing
+wildfire count checks did not establish that the full timeline UI was present.
+The builder now normalizes each frame to the reviewed two-event-row layout,
+explicitly copies the current report/hazard timeline JavaScript and CSS into
+the trial, verifies those assets against the checkout, and requires all layout
+hooks on every current/archive page. Existing hazard payloads are required
+before building; no hazard data are invented or downloaded by this repair.
+The regression fixture reproduces the old staging markup and checks its upgrade.
+Rerun the staging runner with `--cached` after committing/pulling the correction;
+no new transfer bundle is needed.
+
 ## Laptop: R
 
 ```r

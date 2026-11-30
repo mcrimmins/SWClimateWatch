@@ -44,6 +44,38 @@ import_wildfire_seed <- function(bundle){
  for(f in manifest$files){if(file.exists(f$path)){if(wildfire_hash(f$path)!=f$sha256)preserved<-preserved+1L}else{wildfire_copy(file.path(work,f$path),f$path);copied<-copied+1L}}
  print(data.frame(status="PASS",files=length(listed),copied=copied,differing_existing_preserved=preserved));invisible(manifest)
 }
+wildfire_timeline_assets <- function()c(
+ "scripts/storm-reports-assets/report-view-stats.js", "scripts/storm-reports-assets/storm-reports.js", "scripts/storm-reports-assets/storm-reports.css",
+ "scripts/nws-hazards-assets/hazard-model.js", "scripts/nws-hazards-assets/hazards-explorer.js", "scripts/nws-hazards-assets/hazards-explorer.css")
+wildfire_timeline_html <- function(html,trial){
+ # Older accepted connected pages may predate the reviewed two-event-row UI.
+ # Replace UI only; datasets, maps and accepted release seals stay read-only.
+ for(name in c("report-view-stats","storm-reports","hazard-model","hazards-explorer")){
+  html<-gsub(paste0('<script[^>]*src="[^"]*',name,'([.]swc-[a-f0-9]{16})?[.]js"[^>]*></script>'),"",html,perl=TRUE)
+  html<-gsub(paste0('<link[^>]*href="[^"]*',name,'([.]swc-[a-f0-9]{16})?[.]css"[^>]*>'),"",html,perl=TRUE)
+ }
+ if(!grepl('id="show-report-row"',html,fixed=TRUE)){
+  controls<-'<div class="event-row-controls"><label><input type="checkbox" id="show-report-row" checked> Storm reports</label><label><input type="checkbox" id="show-hazard-row" checked> NWS hazards</label><span class="muted small">Daily counts below the weather bars</span></div>'
+  html<-sub('<p id="storm-timeline-note"',paste0(controls,'<p id="storm-timeline-note"'),html,fixed=TRUE)
+ }
+ # Rebuild the compact, collapsed legend rather than leaving an old long legend above the chart.
+ html<-gsub('<details class="event-legend">[\\s\\S]*?</details>',"",html,perl=TRUE)
+ html<-gsub('<div id="(storm|hazard)-timeline-legend"[^>]*></div>',"",html,perl=TRUE)
+ legend<-'<details class="event-legend"><summary>Event colors and counting</summary><p>Rows count observed reports, unique active NWS hazards, new wildfires and gauges above the historical 90th percentile. Fire categories overlap; ? means unavailable and + means partial coverage.</p><div id="storm-timeline-legend" class="storm-legend"></div><div id="hazard-timeline-legend"></div></details>'
+ html<-sub('<p id="storm-timeline-note"',paste0(legend,'<p id="storm-timeline-note"'),html,fixed=TRUE)
+ if(!grepl('class="event-timeline-layout"',html,fixed=TRUE)){
+  html<-sub('<div id="timeline"[^>]*></div>','<div class="event-timeline-layout"><div class="event-row-labels" aria-hidden="true"><span>Reports</span><span>Hazards</span></div><div id="timeline" class="timeline" role="group" aria-label="Daily weather, report and hazard counts; select a date"></div></div>',html,perl=TRUE)
+ }
+ if(!grepl('id="hazard-timeline-detail"',html,fixed=TRUE))html<-sub('<p id="storm-timeline-detail"','<p id="hazard-timeline-detail" class="muted small" aria-live="polite"></p><p id="storm-timeline-detail"',html,fixed=TRUE)
+ if(!grepl('id="hazard-panel"',html,fixed=TRUE)){
+  panel<-'<details class="card" id="hazard-panel"><summary>NWS watches, warnings and advisories</summary><p class="muted small">Archived hazards active during the selected window. Dates, region and report timing follow the Explorer controls. Issued hazards are not observed impacts.</p><iframe id="hazard-frame" src="hazards/index.html?embedded=1" title="Archived NWS hazard map and linked table" style="width:100%;height:1200px;border:0" loading="lazy"></iframe></details>'
+  html<-sub('<details id="circulation-panel"',paste0(panel,'<details id="circulation-panel"'),html,fixed=TRUE)
+ }
+ assets<-paste(vapply(wildfire_timeline_assets(),function(f){url<-paste0(trial,'timeline-ui/',basename(f));if(endsWith(f,'.css'))paste0('<link rel="stylesheet" href="',url,'">')else paste0('<script src="',url,'" defer></script>')},character(1)),collapse="")
+ html<-sub('</head>',paste0(assets,'</head>'),html,fixed=TRUE)
+ for(hook in c('id="show-report-row"','id="show-hazard-row"','class="event-row-labels"','id="hazard-frame"','id="hazard-timeline-detail"','id="hazard-timeline-legend"'))if(!grepl(hook,html,fixed=TRUE))stop("Missing reviewed timeline hook: ",hook)
+ html
+}
 wildfire_stage_pages <- function(original,output,base="/climate/watch-staging/daily-explorer/"){
  trial<-paste0(base,"wildfire-trial/");catalog<-jsonlite::read_json(file.path(original,"connected-catalog.json"))
  pages<-unique(c("index.html","current/index.html",vapply(catalog$months,`[[`,character(1),"viewer")))
@@ -67,6 +99,7 @@ wildfire_stage_pages <- function(original,output,base="/climate/watch-staging/da
    centered_path<-file.path(dirname(f),"wildfire-centered.js");dir.create(dirname(file.path(output,centered_path)),recursive=TRUE,showWarnings=FALSE)
    writeBin(charToRaw(centered),file.path(output,centered_path))
    html<-sub(script,paste0('src="',trial,centered_path,'"'),html,fixed=TRUE)
+   html<-wildfire_timeline_html(html,trial)
    panel<-wildfire_read(file.path(output,"wildfire-panel.html"))
    html<-sub('<details id="storm-panel"',paste0(panel,'\n<details id="storm-panel"'),html,fixed=TRUE)
   }
@@ -83,6 +116,10 @@ build_wildfire_trial <- function(source_dir="site/_site/daily-explorer",download
  catalog<-jsonlite::read_json(file.path(original,"connected-catalog.json"))
  years<-sort(unique(vapply(Filter(function(m)m$kind=="archive",catalog$months),function(m)as.integer(m$water_year),integer(1))))
  if(!identical(years,c(2025L,2026L)))stop("Both accepted archive years required.")
+ for(m in catalog$months){
+  data_root<-if(m$kind=="current")source_dir else file.path(source_dir,"archive",paste0("wy",m$water_year),"months",m$month)
+  for(f in c("hazard-timeline.json","hazards/index.html"))if(!file.exists(file.path(data_root,f)))stop("Required accepted hazard data missing: ",file.path(data_root,f))
+ }
  dates<-sort(unique(unlist(lapply(catalog$months,`[[`,"dates"),use.names=FALSE)))
  cases<-wildfire_explorer_cases(dates)
  input<-"data/diagnostics/wildfire-staging/inputs"
@@ -102,6 +139,7 @@ build_wildfire_trial <- function(source_dir="site/_site/daily-explorer",download
  panel<-paste0('<details id="wildfire-panel" class="card"><summary>Wildfire events</summary><p class="muted small" id="wildfire-shared-caption"></p><iframe id="wildfire-frame" title="Wildfire map, activity filters, incident table and details" style="width:100%;height:1700px;border:0" loading="lazy"></iframe></details>')
  writeLines(panel,file.path(output,"wildfire-panel.html"),useBytes=TRUE)
  wildfire_explorer_summary(widget,dates,file.path(original,"streamflow"),file.path(output,"context"))
+ for(f in wildfire_timeline_assets())wildfire_copy(f,file.path(output,"timeline-ui",basename(f)))
  pages<-wildfire_stage_pages(original,output)
  # The accepted seal describes unmodified pages, so keep it as evidence, not a trial validator.
  if(file.exists(file.path(output,"connected-release.json")))stop("Unexpected copied operational seal.")
@@ -116,6 +154,12 @@ validate_wildfire_trial <- function(output=wildfire_trial_root(),source_dir="sit
  for(f in m$files){if(!wildfire_safe_path(f$path)||!identical(f$sha256,wildfire_hash(file.path(output,f$path))))stop("Changed/unsafe wildfire trial file: ",f$path)}
  for(p in unlist(m$pages)){html<-wildfire_read(file.path(output,p));if(!grepl('wildfire-trial/explorer-context.js',html,fixed=TRUE))stop("Missing shared controls: ",p)
  if(p!="index.html"&&(!grepl('id="wildfire-panel"',html,fixed=TRUE)||!grepl('wildfire-centered.js',html,fixed=TRUE)))stop("Incomplete trial page: ",p)}
+ for(f in wildfire_timeline_assets())if(!identical(wildfire_hash(f),wildfire_hash(file.path(output,"timeline-ui",basename(f)))))stop("Trial does not use the current reviewed timeline asset: ",f)
+ for(p in setdiff(unlist(m$pages),"index.html")){
+  html<-wildfire_read(file.path(output,p))
+  for(hook in c('class="event-row-labels"','id="show-report-row"','id="show-hazard-row"','id="hazard-frame"','timeline-ui/hazards-explorer.js','timeline-ui/hazards-explorer.css'))if(!grepl(hook,html,fixed=TRUE))stop("Missing reviewed timeline integration: ",p," / ",hook)
+ }
+ message("PASS: reviewed timeline labels, hazard row and formatted hover assets match the current checkout on every trial page.")
  wildfire_validate<-validate_wildfire_pilot(file.path(output,"wildfire"))
  print(data.frame(status="PASS",dates=m$dates,latest=m$latest,pages=length(m$pages),archive_years=2L,requests=m$requests,bytes=sum(file.info(file.path(output,vapply(m$files,`[[`,character(1),"path")))$size)),row.names=FALSE)
  invisible(m)
