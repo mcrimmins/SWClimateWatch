@@ -1,4 +1,5 @@
 flood_daily_project<-normalizePath(testthat::test_path("../.."),winslash="/",mustWork=TRUE)
+withr::local_dir(flood_daily_project)
 source(file.path(flood_daily_project,"R/streamflow-flood-daily.R"))
 withr::with_dir(flood_daily_project,source("R/streamflow-flood-transfer.R"))
 testthat::test_that("completed-run review accepts an explicit date without weakening live/status checks",{

@@ -1,8 +1,10 @@
 # Incremental observations reuse the reviewed metadata and approved statistics.
 # Reference maintenance is deliberately separate from the daily request budget.
+source("R/streamflow-roster.R")
 streamflow_daily_root <- function() "data/diagnostics/streamflow-daily"
 streamflow_daily_enabled <- function() identical(tolower(Sys.getenv("SWC_STREAMFLOW")),"true")
 streamflow_daily_guard <- function() {
+  streamflow_active_sites() # Reject an unrecognized rollout setting before requests.
   if(identical(tolower(Sys.getenv("SWC_STREAMFLOW_FLOOD")),"true")&&!streamflow_daily_enabled())stop("Flood context requires enabled Streamflow.")
   if(!identical(tolower(Sys.getenv("SWC_DAILY_CONNECTED")),"true"))stop("Streamflow requires the connected Daily Explorer.")
   source("R/daily-explorer-connected-publication.R",local=TRUE)
@@ -12,6 +14,7 @@ streamflow_snapshot_check <- function(directory,expected_ids=NULL) {
   p<-jsonlite::read_json(file.path(directory,"streamflow-data.json"))
   ids<-vapply(p$gauges,`[[`,character(1),"id")
   if(!isTRUE(p$network_assessment)||anyDuplicated(ids))stop("Invalid distinct-gauge network snapshot.")
+  if(is.null(expected_ids)&&Sys.getenv("SWC_STREAMFLOW_NETWORK","regional32")=="expanded42")expected_ids<-streamflow_active_ids()
   if(is.null(expected_ids)){if(length(ids)!=32L)stop("Expected 32 distinct gauges.")}
   else if(anyDuplicated(expected_ids)||!setequal(ids,expected_ids))stop("Snapshot differs from the explicit review roster.")
   if(as.integer(as.Date(p$cutoff)-as.Date(p$start))!=89L)stop("Expected a 90-day Streamflow snapshot.")
@@ -51,9 +54,10 @@ update_streamflow_daily <- function(today=Sys.Date(),run=NULL) {
   root<-streamflow_daily_root();dir.create(root,recursive=TRUE,showWarnings=FALSE)
   release<-file.path(root,"release");started<-Sys.time();note<-""
   if(is.null(run))run<-function()run_streamflow_network(as.Date(today)-1L,"incremental_live",TRUE,
-    root=file.path(root,"candidate"),state_dir="data/diagnostics/streamflow-network-pilot/state")
+    root=file.path(root,"candidate"),state_dir="data/diagnostics/streamflow-network-pilot/state",sites=streamflow_active_sites(),stop_on_rate_limit=TRUE)
   result<-tryCatch({
     result<-run();p<-streamflow_snapshot_check(result$viewer)
+    if(Sys.getenv("SWC_STREAMFLOW_NETWORK","regional32")=="expanded42"&&!isTRUE(result$summary$within_runtime_target))stop("Expanded refresh must be complete and warm within the 60-second target; retained release unchanged.")
     if(!identical(p$cutoff,as.character(as.Date(today)-1L)))stop("Streamflow cutoff differs from requested completed day.")
     streamflow_seal_snapshot(result$viewer)
     streamflow_verify_snapshot(result$viewer)
@@ -138,7 +142,7 @@ stage_streamflow_connected <- function(output) {
     html<-sub("</head>",paste0(head,"</head>"),html,fixed=TRUE,useBytes=TRUE)
     writeBin(charToRaw(html),path)
   }
-  jsonlite::write_json(list(schema_version=1L,start=p$start,cutoff=p$cutoff,gauges=32L,status=status$status,flood_enabled=flood_enabled),file.path(output,"streamflow-release.json"),auto_unbox=TRUE,pretty=TRUE)
+  jsonlite::write_json(list(schema_version=1L,start=p$start,cutoff=p$cutoff,gauges=length(p$gauges),network=Sys.getenv("SWC_STREAMFLOW_NETWORK","regional32"),status=status$status,flood_enabled=flood_enabled),file.path(output,"streamflow-release.json"),auto_unbox=TRUE,pretty=TRUE)
   unique(c(pages,names,"streamflow-release.json",paste0("streamflow/",list.files(widget,recursive=TRUE))))
 }
 validate_streamflow_connected <- function(directory) {

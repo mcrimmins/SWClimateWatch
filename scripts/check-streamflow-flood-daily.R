@@ -27,4 +27,4 @@ for(d in c("site/daily-explorer","site/_site/daily-explorer")){
 }
 seals<-file.path(c("site/daily-explorer","site/_site/daily-explorer"),"connected/connected-release.json")
 stopifnot(length(unique(unname(tools::md5sum(seals))))==1L)
-message("PASS: one collapsed combined section, dated NOAA snapshots, all 32 gauges, both archive years and source/rendered seals.")
+message("PASS: one collapsed combined section, dated NOAA snapshots, all ",length(release$gauges)," gauges, both archive years and source/rendered seals.")

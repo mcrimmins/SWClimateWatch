@@ -1,4 +1,5 @@
 # Bounded NOAA context for the existing Streamflow daily workflow.
+source("R/streamflow-roster.R")
 flood_daily_root <- function() "data/diagnostics/streamflow-flood-daily"
 flood_daily_enabled <- function() identical(tolower(Sys.getenv("SWC_STREAMFLOW_FLOOD")),"true")
 flood_check_run_date <- function(args=character(),today=Sys.Date()) {
@@ -12,8 +13,9 @@ flood_check_run_date <- function(args=character(),today=Sys.Date()) {
 validate_flood_run_status <- function(status,run_date=as.character(Sys.Date())) {
   needed<-c("status","mode","run_date","requests")
   if(!is.data.frame(status)||nrow(status)!=1L||!all(needed%in%names(status))||anyNA(status[needed]))stop("Invalid flood workflow status report.")
-  if(status$status!="READY"||status$mode!="live"||!is.numeric(status$requests)||!is.finite(status$requests)||status$requests<1L||status$requests>6L)
-    stop("A complete READY live flood refresh within the six-request budget is required; inspect workflow-status.csv.")
+  limit<-streamflow_flood_request_limit()
+  if(status$status!="READY"||status$mode!="live"||!is.numeric(status$requests)||!is.finite(status$requests)||status$requests<1L||status$requests>limit)
+    stop("A complete READY live flood refresh within the ",if(limit==6L)"six-request"else paste0(limit,"-request")," budget is required; inspect workflow-status.csv.")
   if(status$run_date!=run_date)stop("Flood report is for ",status$run_date,"; this check expects ",run_date,
     ". To verify that completed run, use --run-date ",status$run_date,". No new refresh has been performed.")
   invisible(TRUE)
@@ -71,7 +73,9 @@ validate_flood_daily_release <- function(directory=file.path(flood_daily_root(),
     if(!identical(f$sha256,digest::digest(file=file.path(directory,f$path),algo="sha256",serialize=FALSE)))stop("Modified daily flood file: ",f$path)
   }
   p<-jsonlite::read_json(file.path(directory,"flood-context.json"));got<-vapply(p$gauges,`[[`,character(1),"id")
-  if(!isTRUE(p$operational)||p$schema_version!=1L||length(got)!=32L||anyDuplicated(got))stop("Daily flood release requires 32 distinct gauges.")
+  if(is.null(ids)&&Sys.getenv("SWC_STREAMFLOW_NETWORK","regional32")=="expanded42")ids<-streamflow_active_ids()
+  required<-if(is.null(ids))32L else length(ids)
+  if(!isTRUE(p$operational)||p$schema_version!=1L||length(got)!=required||anyDuplicated(got))stop("Daily flood release requires ",required," distinct gauges.")
   if(!is.null(ids)&&!identical(sort(ids),sort(got)))stop("Daily flood release differs from Streamflow gauges.")
   invisible(p)
 }
@@ -90,9 +94,9 @@ update_flood_context_daily <- function(today=Sys.Date(),download=TRUE,inventory_
     lids<-vapply(inventory$gauges,function(g)toupper(flood_context_string(g$lid)),character(1))
     if(anyDuplicated(lids))stop("Ambiguous NOAA inventory identifiers.")
     ages<-vapply(p$gauges,function(g)reference_age(g$id),numeric(1))
-    # Rotate at most five references per day; normally every gauge is checked
-    # within seven daily runs. Seed first, so bootstrap is never on the daily path.
-    due<-head(order(ages,decreasing=TRUE)[sort(ages,decreasing=TRUE)>=1],5L)
+    # Five references for 32 sites, six for 42, maintaining the seven-day cycle.
+    # Seed first so bootstrap is never on the daily path.
+    due<-head(order(ages,decreasing=TRUE)[sort(ages,decreasing=TRUE)>=1],streamflow_reference_limit(length(p$gauges)))
     notes<-character();confirmed<-0L;inventory_matches<-0L
     rows<-lapply(seq_along(p$gauges),function(i){
       g<-p$gauges[[i]];response<-tryCatch(reference_request(g,i%in%due,metrics),error=function(e)list(status=0L,note=conditionMessage(e)))
@@ -123,10 +127,10 @@ update_flood_context_daily <- function(today=Sys.Date(),download=TRUE,inventory_
     })
     if(!isTRUE(inventory$fresh))notes<-c(notes,if(nzchar(inventory$error))inventory$error else "NOAA observed inventory is stale")
     release<-file.path(root,"release")
-    if(!dir.exists(release)&&confirmed!=32L)stop("Initial flood release requires all 32 verified reference responses. Import the seed cache, then retry.")
+    if(!dir.exists(release)&&confirmed!=length(p$gauges))stop("Initial flood release requires all configured reference responses. Import the seed cache, then retry.")
     status<-if(length(notes))"PARTIAL"else"READY"
     summary<-data.frame(status=status,mode=if(download)"live"else"cache_replay",run_date=as.character(as.Date(today)),
-      daily_flow_cutoff=p$cutoff,gauges=32L,matched=sum(vapply(rows,function(g)g$match=="MATCHED",logical(1))),
+      daily_flow_cutoff=p$cutoff,gauges=length(p$gauges),matched=sum(vapply(rows,function(g)g$match=="MATCHED",logical(1))),
       thresholds=sum(vapply(rows,function(g)g$threshold_count>0,logical(1))),impacts=sum(vapply(rows,function(g)g$impact_count>0,logical(1))),
       inventory_matches=inventory_matches,reference_refreshes=sum(vapply(metrics$rows,function(r)!r$reused,logical(1))),
       requests=metrics$requests,download_bytes=metrics$bytes,seconds=as.numeric(difftime(Sys.time(),started,units="secs")),
@@ -153,7 +157,7 @@ update_flood_context_daily <- function(today=Sys.Date(),download=TRUE,inventory_
   },error=function(e){
     retained<-tryCatch(validate_flood_daily_release(),error=function(e)NULL)
     list(status=if(is.null(retained))"UNAVAILABLE"else"PARTIAL",mode=if(download)"live"else"cache_replay",run_date=as.character(as.Date(today)),
-      daily_flow_cutoff=if(is.null(retained))NA_character_ else retained$daily_flow_cutoff,gauges=if(is.null(retained))0L else 32L,
+      daily_flow_cutoff=if(is.null(retained))NA_character_ else retained$daily_flow_cutoff,gauges=if(is.null(retained))0L else length(retained$gauges),
       matched=if(is.null(retained))0L else sum(vapply(retained$gauges,function(g)g$match=="MATCHED",logical(1))),
       thresholds=if(is.null(retained))0L else sum(vapply(retained$gauges,function(g)g$threshold_count>0,logical(1))),
       impacts=if(is.null(retained))0L else sum(vapply(retained$gauges,function(g)g$impact_count>0,logical(1))),

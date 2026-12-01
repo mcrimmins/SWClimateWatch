@@ -1,4 +1,5 @@
 flow_daily_project<-normalizePath(testthat::test_path("../.."),winslash="/",mustWork=TRUE)
+withr::local_dir(flow_daily_project)
 source(file.path(flow_daily_project,"R/streamflow-daily.R"))
 
 testthat::test_that("Streamflow is opt-in and requires connected publication",{
