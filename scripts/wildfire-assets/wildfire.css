@@ -7,3 +7,6 @@
 .map-layout>aside{max-height:480px;overflow:auto;overscroll-behavior:contain}@media(max-width:850px){.map-layout>aside{max-height:none;overflow:visible}}
 
 .wildfire-embedded{background:white}.wildfire-embedded main{padding:8px;max-width:none}.wildfire-embedded main>a,.wildfire-embedded h1,.wildfire-embedded main>p:first-of-type{display:none}.wildfire-embedded [hidden]{display:none!important}
+
+/* Stable embedded width; intrinsic main height controls the host frame. */
+html:has(body.wildfire-embedded){background:transparent;scrollbar-gutter:stable;overflow-y:hidden}.wildfire-embedded main{display:flow-root}

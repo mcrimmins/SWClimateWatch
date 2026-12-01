@@ -86,6 +86,11 @@ panel.addEventListener('toggle',()=>{activate();remember();});
 window.addEventListener('message',e=>{if(e.origin!==origin)return;const m=e.data;
  if(e.source===parent&&m?.type==='swc:wildfire-restore'&&!restored){restored=true;state=m.state||{};panel.open=state.open===true;sync();activate();return;}
  if(e.source!==frame.contentWindow)return;
+ if(m?.type==='swc:wildfire-height'&&Number.isFinite(m.height)){
+  const height=Math.max(100,Math.min(20000,m.height));
+  if(Math.abs(parseFloat(frame.style.height||'0')-height)>=3)frame.style.height=height+'px';
+  return;
+ }
  if(m?.type==='swc:wildfire-ready'){ready=true;send(true);}
  if(m?.type==='swc:wildfire-state'&&m.state){state={...state,...m.state};remember();}
 });

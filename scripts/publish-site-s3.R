@@ -44,6 +44,14 @@ swc_publish_result <- tryCatch({
     delete = FALSE,
     render = TRUE,
     extra_validation = function(output_dir) {
+      if(tolower(Sys.getenv("SWC_EXPLORER_FRAME_SIZING_CHECK"))=="true") {
+        source("R/explorer-frame-sizing.R",local=TRUE)
+        check_explorer_frame_assets(output_dir)
+        source("R/streamflow-expansion-daily.R",local=TRUE)
+        source("R/streamflow-flood-daily.R",local=TRUE)
+        report<-read.csv(file.path(flood_daily_root(),"workflow-status.csv"),stringsAsFactors=FALSE)
+        check_streamflow_expansion_daily(report$run_date)
+      }
       if(tolower(Sys.getenv("SWC_STORM_REPORTS"))=="true") {
         source("R/storm-reports-daily.R",local=TRUE)
         validate_storm_reports_daily(output_dir)

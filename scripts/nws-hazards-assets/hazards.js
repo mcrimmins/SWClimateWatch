@@ -20,7 +20,17 @@
       const s=e.data;if(!/^\d{4}-\d{2}-\d{2}$/.test(s.date)||!['AZNM','AZ','NM'].includes(s.region)||![1,7,30].includes(s.days)||!['prism','utc'].includes(s.timing))return;
       applySelection(s);
     });
-    new ResizeObserver(()=>parent.postMessage({type:'swc:hazard-height',height:Math.ceil(document.querySelector('main').getBoundingClientRect().height)+24},location.origin)).observe(document.querySelector('main'));
+    const main=document.querySelector('main');let heightFrame=0,lastHeight=0;
+    function reportHeight(){
+      if(heightFrame)return;
+      heightFrame=requestAnimationFrame(()=>{
+        heightFrame=0;if(!main)return;
+        const style=getComputedStyle(main),height=Math.ceil(main.getBoundingClientRect().height+(parseFloat(style.marginTop)||0)+(parseFloat(style.marginBottom)||0));
+        if(height>0&&Math.abs(height-lastHeight)>=3){lastHeight=height;parent.postMessage({type:'swc:hazard-height',height},location.origin);}
+      });
+    }
+    if(main)new ResizeObserver(reportHeight).observe(main);
+    window.addEventListener('resize',reportHeight);document.addEventListener('toggle',reportHeight,true);reportHeight();
   }
   let catalog,data,currentCase,filtered=[],layers=[],selected=null,page=0,epoch=0,failedGeometry=0,windowUnavailable=false;
   const size=30,map=L.map('map',{scrollWheelZoom:false}).setView([34.5,-109],6),layer=L.layerGroup().addTo(map);

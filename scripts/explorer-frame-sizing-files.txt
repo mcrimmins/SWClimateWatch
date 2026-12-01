@@ -1,0 +1,16 @@
+R/explorer-frame-sizing.R
+scripts/wildfire-assets/wildfire.css
+scripts/wildfire-assets/wildfire-shared.js
+scripts/wildfire-assets/explorer-context.js
+scripts/nws-hazards-assets/hazards.css
+scripts/nws-hazards-assets/hazards.js
+scripts/nws-hazards-assets/hazards-explorer.js
+scripts/test-explorer-frame-sizing.R
+scripts/preview-explorer-frame-sizing.R
+scripts/check-explorer-frame-sizing.R
+scripts/test-explorer-frame-sizing-staging.sh
+scripts/explorer-frame-sizing-files.txt
+scripts/publish-site-s3.R
+tests/event-frame-sizing.cjs
+tests/testthat/test-explorer-frame-sizing.R
+docs/explorer-frame-sizing.md

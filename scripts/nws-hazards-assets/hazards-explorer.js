@@ -114,7 +114,7 @@
     if(e.origin!==location.origin||e.source!==frame.contentWindow)return;
     const s=e.data;
     if(s?.type==='swc:hazard-ready'){postSelection();return;}
-    if(s?.type==='swc:hazard-height'){if(Number.isFinite(s.height))frame.style.height=`${Math.max(600,Math.min(6000,s.height))}px`;return;}
+    if(s?.type==='swc:hazard-height'){if(Number.isFinite(s.height)){const height=Math.max(100,Math.min(20000,s.height));if(Math.abs(parseFloat(frame.style.height||'0')-height)>=3)frame.style.height=`${height}px`;}return;}
     if(s?.type!=='swc:hazard-control'||!/^\d{4}-\d{2}-\d{2}$/.test(s.date)||!['AZNM','AZ','NM'].includes(s.region)||![1,7,30].includes(s.days)||!['prism','utc'].includes(s.timing))return;
     if(s.date<$('date').min||s.date>$('date').max)return;
     if($('region').value!==s.region){$('region').value=s.region;$('region').dispatchEvent(new Event('change',{bubbles:true}));}
