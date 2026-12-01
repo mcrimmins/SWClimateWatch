@@ -99,23 +99,25 @@ streamflow_network_eligibility <- function(directory,sites,events) {
 }
 
 run_streamflow_network <- function(cutoff,mode=c("bootstrap","incremental_live","cache_replay"),download=TRUE,
-    root="data/diagnostics/streamflow-network-pilot",state_dir=file.path(root,"state")) {
+    root="data/diagnostics/streamflow-network-pilot",state_dir=file.path(root,"state"),
+    sites=streamflow_network_sites(),cache_dir="data/raw/streamflow-pilot",statistics_cache="data/raw/streamflow-statistics",stop_on_rate_limit=FALSE) {
   mode<-match.arg(mode);cutoff<-as.Date(cutoff)
   if(mode=="incremental_live"&&!download)stop("A live incremental benchmark requires downloads; use cache_replay for an offline run.")
   if(length(cutoff)!=1L||is.na(cutoff)||cutoff>=Sys.Date())stop("Use a completed-day cutoff before today.")
   if(!grepl("^data/diagnostics/[A-Za-z0-9_/-]+$",root)||any(strsplit(root,"/",fixed=TRUE)[[1]]%in%c(".","..")))stop("Network output must be under data/diagnostics.")
   viewer<-file.path(root,"viewer")
   dir.create(root,recursive=TRUE,showWarnings=FALSE)
-  sites<-streamflow_network_sites();write.csv(sites,file.path(root,"network-plan.csv"),row.names=FALSE)
+  if(!is.data.frame(sites)||!nrow(sites)||anyDuplicated(sites$id)||!all(c("id","state","river","role","management_note")%in%names(sites)))stop("Invalid assessed network roster.")
+  configured<-nrow(sites);write.csv(sites,file.path(root,"network-plan.csv"),row.names=FALSE)
   started<-Sys.time();events<-new.env(parent=emptyenv());events$rows<-list()
-  metrics<-new.env(parent=emptyenv())
+  metrics<-new.env(parent=emptyenv());metrics$halt_on_rate_limit<-stop_on_rate_limit
   # Bootstrap is one-time setup; steady updates have a 45-second source budget
   # so assembly/reference reuse can fit within the proposed 60-second increment.
   metrics$deadline<-started+if(mode=="bootstrap")180 else 45
   provider<-streamflow_network_provider(state_dir,mode,download,events)
   build<-build_streamflow_pilot(cutoff=cutoff,download=download,sites=sites,output_dir=viewer,
-    daily_rows_provider=provider,metrics=metrics,request_limit=if(mode=="bootstrap")120L else 60L)
-  statistics<-add_streamflow_statistics(viewer,download=download&&mode=="bootstrap",refresh=FALSE)
+    daily_rows_provider=provider,metrics=metrics,request_limit=if(mode=="bootstrap")120L else 60L,cache_dir=cache_dir)
+  statistics<-add_streamflow_statistics(viewer,download=download&&mode=="bootstrap"&&!isTRUE(metrics$rate_limited),refresh=FALSE,cache_dir=statistics_cache)
   event_table<-if(length(events$rows))do.call(rbind,events$rows)else data.frame(id=character(),mode=character(),query_start=character(),query_end=character(),
     query_days=integer(),bootstrap=logical(),status=character(),old_through=character(),changed_dates=integer(),note=character())
   eligibility<-streamflow_network_eligibility(viewer,sites,event_table)
@@ -128,10 +130,10 @@ run_streamflow_network <- function(cutoff,mode=c("bootstrap","incremental_live",
   jsonlite::write_json(p,file.path(viewer,"streamflow-data.json"),auto_unbox=TRUE,na="null",digits=10)
   elapsed<-as.numeric(difftime(Sys.time(),started,units="secs"))
   # Length of gauges is a list count, not a data-frame row count.
-  complete<-length(build$gauges)==32L&&nrow(event_table)==32L&&all(event_table$status=="UPDATED")
+  complete<-length(build$gauges)==configured&&nrow(event_table)==configured&&all(event_table$status=="UPDATED")
   request_rows<-do.call(rbind,metrics$rows)
   metadata_requests<-sum(!request_rows$reused&request_rows$collection!="daily")
-  summary<-data.frame(mode=mode,cutoff=as.character(cutoff),configured=32L,built=length(build$gauges),
+  summary<-data.frame(mode=mode,cutoff=as.character(cutoff),configured=configured,built=length(build$gauges),
     eligible=sum(eligibility$status=="ELIGIBLE"),observations_only=sum(eligibility$status=="OBSERVATIONS_ONLY"),
     stale_or_failed=sum(!eligibility$status%in%c("ELIGIBLE","OBSERVATIONS_ONLY")),
     requests=metrics$requests,metadata_requests=metadata_requests,statistics_requests=statistics$workload$requests,
@@ -148,6 +150,6 @@ run_streamflow_network <- function(cutoff,mode=c("bootstrap","incremental_live",
   previous<-if(file.exists(history))read.csv(history,stringsAsFactors=FALSE)else summary[FALSE,]
   write.csv(rbind(previous,summary),history,row.names=FALSE)
   print(table(eligibility$status));print(summary,row.names=FALSE)
-  message("32-gauge assessment: ",root,"; production and the 12-gauge pilot were not changed.")
+  message(configured,"-gauge assessment: ",root,"; production and other pilot outputs were not changed.")
   invisible(list(directory=root,viewer=viewer,eligibility=eligibility,summary=summary))
 }

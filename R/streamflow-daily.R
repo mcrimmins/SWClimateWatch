@@ -8,9 +8,12 @@ streamflow_daily_guard <- function() {
   source("R/daily-explorer-connected-publication.R",local=TRUE)
   connected_publication_guard(Sys.getenv("SWC_S3_DESTINATION"))
 }
-streamflow_snapshot_check <- function(directory) {
+streamflow_snapshot_check <- function(directory,expected_ids=NULL) {
   p<-jsonlite::read_json(file.path(directory,"streamflow-data.json"))
-  if(!isTRUE(p$network_assessment)||length(p$gauges)!=32L||anyDuplicated(vapply(p$gauges,`[[`,character(1),"id")))stop("Expected 32 distinct gauges.")
+  ids<-vapply(p$gauges,`[[`,character(1),"id")
+  if(!isTRUE(p$network_assessment)||anyDuplicated(ids))stop("Invalid distinct-gauge network snapshot.")
+  if(is.null(expected_ids)){if(length(ids)!=32L)stop("Expected 32 distinct gauges.")}
+  else if(anyDuplicated(expected_ids)||!setequal(ids,expected_ids))stop("Snapshot differs from the explicit review roster.")
   if(as.integer(as.Date(p$cutoff)-as.Date(p$start))!=89L)stop("Expected a 90-day Streamflow snapshot.")
   for(g in p$gauges){
     if(!grepl("^[A-Za-z0-9_./-]+$",g$hydrograph)||any(strsplit(g$hydrograph,"/",fixed=TRUE)[[1]]%in%c("..",".")))stop("Unsafe hydrograph path.")

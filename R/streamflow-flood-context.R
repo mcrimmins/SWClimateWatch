@@ -133,9 +133,9 @@ assess_flood_context <- function(download=TRUE,refresh=FALSE,network="data/diagn
   print(summary,row.names=FALSE);invisible(list(payload=payload,availability=assessment,summary=summary))
 }
 build_flood_context_viewer <- function(network="data/diagnostics/streamflow-network-pilot/viewer",
-    context_root=flood_context_root(),viewer=file.path(flood_context_root(),"viewer"),operational=FALSE) {
+    context_root=flood_context_root(),viewer=file.path(flood_context_root(),"viewer"),operational=FALSE,expected_ids=NULL) {
   root<-context_root
-  source("R/streamflow-daily.R",local=TRUE);p<-streamflow_snapshot_check(network)
+  source("R/streamflow-daily.R",local=TRUE);p<-streamflow_snapshot_check(network,expected_ids)
   context<-jsonlite::read_json(file.path(root,"flood-context.json"))
   if(!operational&&(!identical(context$daily_flow_cutoff,p$cutoff)||!identical(context$daily_flow_start,p$start)))stop("Daily-flow window changed; rerun the flood assessment before building.")
   if(!identical(sort(vapply(p$gauges,`[[`,character(1),"id")),sort(vapply(context$gauges,`[[`,character(1),"id"))))stop("Flood assessment differs from the 32-gauge network.")
@@ -197,9 +197,9 @@ build_flood_context_viewer <- function(network="data/diagnostics/streamflow-netw
   files<-setdiff(list.files(viewer,recursive=TRUE),"flood-release.json")
   release<-list(schema_version=1L,pilot=TRUE,files=lapply(files,function(f)list(path=f,sha256=digest::digest(file=file.path(viewer,f),algo="sha256",serialize=FALSE))))
   jsonlite::write_json(release,file.path(viewer,"flood-release.json"),auto_unbox=TRUE,pretty=TRUE)
-  validate_flood_context_viewer(viewer)
+  validate_flood_context_viewer(viewer,expected_ids=expected_ids)
 }
-validate_flood_context_viewer <- function(viewer=file.path(flood_context_root(),"viewer"),check_seal=TRUE) {
+validate_flood_context_viewer <- function(viewer=file.path(flood_context_root(),"viewer"),check_seal=TRUE,expected_ids=NULL) {
   if(check_seal){
   m<-jsonlite::read_json(file.path(viewer,"flood-release.json"))
   if(!isTRUE(m$pilot)||m$schema_version!=1L)stop("Not a flood-context pilot release.")
@@ -208,10 +208,10 @@ validate_flood_context_viewer <- function(viewer=file.path(flood_context_root(),
     if(!identical(f$sha256,digest::digest(file=file.path(viewer,f$path),algo="sha256",serialize=FALSE)))stop("Modified flood pilot file: ",f$path)
   }
   }
-  source("R/streamflow-daily.R",local=TRUE);p<-streamflow_snapshot_check(viewer)
+  source("R/streamflow-daily.R",local=TRUE);p<-streamflow_snapshot_check(viewer,expected_ids)
   x<-jsonlite::read_json(file.path(viewer,"flood-context.json"))
   if(!identical(x$pilot,"swc-flood-context")||x$schema_version!=1L||!identical(x$daily_flow_cutoff,p$cutoff))stop("Flood context schema or daily-flow date differs.")
-  if(length(x$gauges)!=32L||!identical(sort(vapply(x$gauges,`[[`,character(1),"id")),sort(vapply(p$gauges,`[[`,character(1),"id"))))stop("Gauge crosswalk mismatch.")
+  if(!identical(sort(vapply(x$gauges,`[[`,character(1),"id")),sort(vapply(p$gauges,`[[`,character(1),"id"))))stop("Gauge crosswalk mismatch.")
   html<-paste(readLines(file.path(viewer,"index.html"),warn=FALSE,encoding="UTF-8"),collapse="\n")
   js<-paste(readLines(file.path(viewer,"streamflow.js"),warn=FALSE,encoding="UTF-8"),collapse="\n")
   for(hook in c('id="flood-context"','id="flood-gauges"'))if(!grepl(hook,html,fixed=TRUE))stop("Missing flood-context browser hook: ",hook)
@@ -220,7 +220,7 @@ validate_flood_context_viewer <- function(viewer=file.path(flood_context_root(),
   if(!grepl('<details id="flood-context" class="flood-context"><summary>',html,fixed=TRUE)||
      regexpr('id="flood-context"',html,fixed=TRUE)<regexpr('id="chart"',html,fixed=TRUE))stop("Flood details must be below the hydrograph and collapsed by default.")
   if(!grepl('<details id="flood-availability" class="card flood-availability"><summary>',html,fixed=TRUE))stop("Flood availability must be a collapsed disclosure by default.")
-  result<-data.frame(status="PASS",gauges=32L,matches=sum(vapply(x$gauges,function(g)g$match=="MATCHED",logical(1))),
+  result<-data.frame(status="PASS",gauges=length(p$gauges),matches=sum(vapply(x$gauges,function(g)g$match=="MATCHED",logical(1))),
     thresholds=sum(vapply(x$gauges,function(g)g$threshold_count>0,logical(1))),impacts=sum(vapply(x$gauges,function(g)g$impact_count>0,logical(1))),
     viewer_bytes=sum(file.info(file.path(viewer,if(check_seal)vapply(m$files,`[[`,character(1),"path")else list.files(viewer,recursive=TRUE)))$size))
   print(result,row.names=FALSE);invisible(result)

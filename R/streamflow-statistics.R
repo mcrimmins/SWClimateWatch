@@ -86,7 +86,7 @@ streamflow_historical_category <- function(value,normal) {
   if(value<q[1])"Below 10th" else if(value<q[2])"10th\u201325th" else if(value<=q[4])"25th\u201375th" else if(value<=q[5])"75th\u201390th" else "Above 90th"
 }
 
-add_streamflow_statistics <- function(directory="data/diagnostics/streamflow-pilot",download=TRUE,refresh=FALSE) {
+add_streamflow_statistics <- function(directory="data/diagnostics/streamflow-pilot",download=TRUE,refresh=FALSE,cache_dir="data/raw/streamflow-statistics") {
   started<-Sys.time();payload<-file.path(directory,"streamflow-data.json");p<-jsonlite::read_json(payload)
   if(!identical(p$pilot,"swc-streamflow"))stop("Not a streamflow pilot release.")
   dir.create(file.path(directory,"normals"),showWarnings=FALSE)
@@ -94,7 +94,7 @@ add_streamflow_statistics <- function(directory="data/diagnostics/streamflow-pil
   for(i in seq_along(p$gauges)) {
     g<-p$gauges[[i]];note<-"";source_time<-"";normal<-NULL
     tryCatch({
-      response<-streamflow_statistics_request(g$id,g$series_id,download=download,refresh=refresh)
+      response<-streamflow_statistics_request(g$id,g$series_id,download=download,refresh=refresh,cache_dir=cache_dir)
       metrics[[length(metrics)+1L]]<-response$metrics;source_time<-max(response$metrics$fetched_utc)
       normal<-streamflow_normals(response$features,g$id,g$series_id)
     },error=function(e)note<<-conditionMessage(e))

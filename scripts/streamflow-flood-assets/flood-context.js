@@ -70,9 +70,9 @@ function paint(){
 }
 try{
  const response=await fetch('flood-context.json',{cache:'no-cache'});if(!response.ok)throw Error('Could not load the flood-context snapshot.');data=await response.json();
- if(data.pilot!=='swc-flood-context'||data.schema_version!==1||data.gauges.length!==32)throw Error('Unexpected flood-context payload.');
+ if(data.pilot!=='swc-flood-context'||data.schema_version!==1||!Array.isArray(data.gauges)||!data.gauges.length||data.gauges.some(g=>!/^USGS-\d{8}$/.test(g.id))||new Set(data.gauges.map(g=>g.id)).size!==data.gauges.length)throw Error('Unexpected flood-context payload.');
  const counts={matched:0,thresholds:0,impacts:0};for(const g of data.gauges){if(g.match==='MATCHED')counts.matched++;if(g.threshold_count)counts.thresholds++;if(g.impact_count)counts.impacts++;}
- $('flood-summary').textContent=counts.matched+'/32 gauges matched · '+counts.thresholds+' with usable thresholds · '+counts.impacts+' with impact descriptions. Built '+time(data.built_utc)+'.';
+ $('flood-summary').textContent=counts.matched+'/'+data.gauges.length+' gauges matched · '+counts.thresholds+' with usable thresholds · '+counts.impacts+' with impact descriptions. Built '+time(data.built_utc)+'.';
  const body=$('flood-gauges');
  for(const g of data.gauges){const tr=document.createElement('tr'),cell=document.createElement('td'),button=text('button',g.name);button.type='button';button.addEventListener('click',()=>document.dispatchEvent(new CustomEvent('swc:flood-select',{detail:{id:g.id}})));cell.append(button);tr.append(cell,text('td',g.match==='MATCHED'?g.lid:g.match.replaceAll('_',' ').toLowerCase()),text('td',String(g.threshold_count)),text('td',String(g.impact_count)),text('td',g.observed_usable?'Current snapshot available':'Reference / unavailable'));body.append(tr);}
  if(!picked)picked=data.gauges[0].id;paint();redraw();

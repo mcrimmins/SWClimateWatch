@@ -29,6 +29,7 @@ streamflow_request <- function(collection, params=list(), cache_dir="data/raw/st
     reused<-!refresh&&file.exists(file)&&is.list(meta)&&identical(meta$sha256,digest::digest(file=file,algo="sha256",serialize=FALSE))
     started<-Sys.time()
     if(!reused) {
+      if(isTRUE(metrics$halt_on_rate_limit)&&isTRUE(metrics$rate_limited))stop("USGS rate limit reached earlier in this run; remaining requests deferred.")
       if(!download)stop("Verified USGS cache is missing; allow downloads for the initial build.")
       if(metrics$requests>=request_limit)stop("Pilot request budget reached; rerun to reuse verified cache.")
       remaining<-if(is.null(metrics$deadline))45 else as.numeric(difftime(metrics$deadline,Sys.time(),units="secs"))
@@ -38,7 +39,7 @@ streamflow_request <- function(collection, params=list(), cache_dir="data/raw/st
       req<-httr2::request(url)|>httr2::req_timeout(min(45,remaining))|>httr2::req_user_agent("SWClimateWatch-local-streamflow-pilot")
       api_key<-Sys.getenv("USGS_API_KEY","")
       if(nzchar(api_key))req<-httr2::req_headers(req,`X-Api-Key`=api_key)
-      response<-httr2::req_perform(req);body<-httr2::resp_body_raw(response)
+      response<-tryCatch(httr2::req_perform(req),error=function(e){if(inherits(e,"httr2_http_429"))metrics$rate_limited<-TRUE;stop(e)});body<-httr2::resp_body_raw(response)
       parsed<-jsonlite::fromJSON(rawToChar(body),simplifyVector=FALSE)
       if(!is.list(parsed)||is.null(parsed$type)||!parsed$type%in%c("FeatureCollection","Feature"))stop("USGS response is not GeoJSON.")
       writeBin(body,file)
@@ -114,7 +115,7 @@ streamflow_summary <- function(data, cutoff) {
 
 build_streamflow_pilot <- function(cutoff=Sys.Date()-1L, refresh=FALSE, download=TRUE,
     sites=streamflow_sites(),output_dir="data/diagnostics/streamflow-pilot",daily_rows_provider=NULL,
-    metrics=new.env(parent=emptyenv()),request_limit=60L) {
+    metrics=new.env(parent=emptyenv()),request_limit=60L,cache_dir="data/raw/streamflow-pilot") {
   started<-Sys.time();cutoff<-as.Date(cutoff)
   if(length(cutoff)!=1L||is.na(cutoff))stop("Invalid streamflow cutoff.")
   if(!grepl("^data/diagnostics/[A-Za-z0-9_/-]+$",output_dir)||any(strsplit(output_dir,"/",fixed=TRUE)[[1]]%in%c(".","..")))
@@ -123,7 +124,7 @@ build_streamflow_pilot <- function(cutoff=Sys.Date()-1L, refresh=FALSE, download
   start<-cutoff-89L;root<-output_dir
   dir.create(file.path(root,"hydrographs"),recursive=TRUE,showWarnings=FALSE)
   request<-function(collection,params=list(),refresh_override=refresh)streamflow_request(collection,params,
-    refresh=refresh_override,download=download,metrics=metrics,request_limit=request_limit)
+    refresh=refresh_override,download=download,metrics=metrics,request_limit=request_limit,cache_dir=cache_dir)
   coverage<-list();inventory<-list()
   for(state in c(AZ="04",NM="35")) {
     label<-if(state=="04")"AZ"else"NM"
