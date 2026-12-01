@@ -243,6 +243,14 @@ deploy_swc_site <- function(
   validate_conditions_synopsis_publication(output_dir, destination)
   output_dir <- normalizePath(output_dir, winslash = "/", mustWork = TRUE)
   if (!is.null(extra_validation)) extra_validation(output_dir)
+  if(tolower(Sys.getenv("SWC_EXPLORER_FRAME_SIZING_CHECK"))=="true") {
+    source("R/explorer-frame-sizing.R",local=TRUE)
+    check_explorer_frame_assets(output_dir)
+    source("R/streamflow-expansion-daily.R",local=TRUE)
+    source("R/streamflow-flood-daily.R",local=TRUE)
+    report<-read.csv(file.path(flood_daily_root(),"workflow-status.csv"),stringsAsFactors=FALSE)
+    check_streamflow_expansion_daily(report$run_date)
+  }
   if(tolower(Sys.getenv("SWC_DAILY_CONNECTED"))=="true") validate_connected_publication(output_dir)
   if(tolower(Sys.getenv("SWC_DAILY_CONNECTED_STAGING"))=="true") validate_connected_trial(output_dir)
   if(tolower(Sys.getenv("SWC_DAILY_WY2025_STAGING"))=="true"&&tolower(Sys.getenv("SWC_DAILY_CONNECTED_STAGING"))!="true")
