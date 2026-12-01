@@ -52,6 +52,8 @@ check_streamflow_expansion_daily <- function(run_date=Sys.Date()) {
  flood<-read.csv(file.path(flood_daily_root(),"workflow-status.csv"),stringsAsFactors=FALSE);validate_flood_run_status(flood,as.character(run_date))
  stopifnot(flood$gauges==42L,flood$daily_flow_cutoff==cutoff,flood$reference_refreshes<=6L)
  for(directory in c("site/daily-explorer","site/_site/daily-explorer")){
+  connected<-jsonlite::read_json(file.path(directory,"connected/connected-release.json"))
+  if(!isTRUE(connected$wildfire_enabled))stop("The shared wildfire/timeline context was not rebuilt in ",directory,". Enable SWC_WILDFIRE=true; do not accept old timeline counts.")
   widget<-file.path(directory,"connected/streamflow");p<-streamflow_snapshot_check(widget)
   stopifnot(p$cutoff==cutoff,setequal(vapply(p$gauges,`[[`,character(1),"id"),ids))
   manifest<-jsonlite::read_json(file.path(directory,"connected/streamflow-release.json"))
@@ -71,8 +73,10 @@ check_streamflow_expansion_daily <- function(run_date=Sys.Date()) {
    if(!grepl('^context/[0-9]{4}-[0-9]{2}[.]json$',f))stop("Unexpected daily activity context path.")
    for(day in jsonlite::read_json(file.path(root,f))$days)for(region in c("AZNM","AZ","NM")){
     gs<-Filter(function(g)region=="AZNM"||g$state==region,by_date[[day$date]]);shown<-day$flow[[region]]
-    stopifnot(all(c("available","eligible","low","high")%in%names(shown)),length(shown$eligible)==1L,length(shown$low)==1L,length(shown$high)==1L,
-      identical(isTRUE(shown$available),day$date>=p$start&&day$date<=p$cutoff),shown$eligible==length(gs),shown$low==sum(vapply(gs,`[[`,logical(1),"low")),shown$high==sum(vapply(gs,`[[`,logical(1),"high")))
+    stopifnot(all(c("available","eligible","low","high")%in%names(shown)),length(shown$eligible)==1L,length(shown$low)==1L,length(shown$high)==1L)
+    expected<-c(eligible=length(gs),low=sum(vapply(gs,`[[`,logical(1),"low")),high=sum(vapply(gs,`[[`,logical(1),"high")))
+    actual<-unlist(shown[c("eligible","low","high")],use.names=TRUE)
+    if(!identical(isTRUE(shown$available),day$date>=p$start&&day$date<=p$cutoff)||!all(actual==expected))stop("Timeline flow counts differ: ",directory,"; ",day$date,"; ",region,"; shown ",paste(names(actual),actual,collapse=", "),"; expected ",paste(names(expected),expected,collapse=", "),".")
    }
   }
  }

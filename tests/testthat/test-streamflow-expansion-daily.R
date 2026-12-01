@@ -17,6 +17,12 @@ testthat::test_that("rollout is explicit and preserves the 32-site control",{
  testthat::expect_true(validate_flood_run_status(s,"2026-11-30"))
  s$requests<-8L;testthat::expect_error(validate_flood_run_status(s,"2026-11-30"),"7-request")
 })
+
+testthat::test_that("expanded workflow rejects a disabled timeline owner before source requests",{
+ withr::local_envvar(c(SWC_STREAMFLOW_NETWORK="expanded42",SWC_WILDFIRE="false",SWC_STREAMFLOW="true",SWC_DAILY_CONNECTED="true"))
+ source("R/streamflow-daily.R",local=TRUE)
+ testthat::expect_error(streamflow_daily_guard(),"SWC_WILDFIRE=true")
+})
 testthat::test_that("seed state verification prevents regression and rejects corruption",{
  root<-tempfile();dir.create(root);withr::defer(unlink(root,recursive=TRUE))
  id<-"USGS-09484000";from<-file.path(root,"from.rds");to<-file.path(root,"to.rds")

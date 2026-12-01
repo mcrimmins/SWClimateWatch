@@ -5,6 +5,7 @@ streamflow_daily_root <- function() "data/diagnostics/streamflow-daily"
 streamflow_daily_enabled <- function() identical(tolower(Sys.getenv("SWC_STREAMFLOW")),"true")
 streamflow_daily_guard <- function() {
   streamflow_active_sites() # Reject an unrecognized rollout setting before requests.
+  if(Sys.getenv("SWC_STREAMFLOW_NETWORK","regional32")=="expanded42"&&tolower(Sys.getenv("SWC_WILDFIRE"))!="true")stop("Expanded Streamflow requires SWC_WILDFIRE=true to rebuild the shared timeline activity summaries.")
   if(identical(tolower(Sys.getenv("SWC_STREAMFLOW_FLOOD")),"true")&&!streamflow_daily_enabled())stop("Flood context requires enabled Streamflow.")
   if(!identical(tolower(Sys.getenv("SWC_DAILY_CONNECTED")),"true"))stop("Streamflow requires the connected Daily Explorer.")
   source("R/daily-explorer-connected-publication.R",local=TRUE)

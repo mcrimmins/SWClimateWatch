@@ -1,5 +1,18 @@
 # Expanded Streamflow: full standard staging daily run
 
+Staging recovery: the initial full-run wrapper omitted `SWC_WILDFIRE=true`,
+and the VM confirmed `wildfire_enabled=FALSE` in both connected releases.
+Streamflow and NOAA publication passed at 42 gauges, but the old activity
+context could remain on disk. The strict timeline check correctly rejected
+its eligible-gauge counts. The corrected wrapper uses one shared settings
+generator for temporary and permanent staging configuration, explicitly retaining
+Wildfire (which owns rebuilding the shared activity context), NWS hazards and
+storm reports. It also verifies the completed wildfire refresh. The expanded
+workflow now rejects a disabled timeline owner before source requests, and a
+count mismatch identifies the date/region and actual versus expected values.
+Configuration and browser regressions pass locally; rerun the full staging
+workflow after deploying this fix. No new cache transfer is required.
+
 The accepted 42-gauge isolated review is now supported in the standard daily
 workflow through the explicit `SWC_STREAMFLOW_NETWORK=expanded42` setting.
 Unset/default `regional32` retains the production baseline. The original
