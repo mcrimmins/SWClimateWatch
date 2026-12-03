@@ -93,6 +93,21 @@ collect representative new-date and cached-run timings before optimizing.
 
 ## Full staging measurement run
 
+Staging preflight correction: the first attempt at `ea83565` stopped during
+offline tests before the measured daily update. The inherited connected/42-gauge
+feature flags caused fixture tests (whose working directory is tests/testthat)
+to enter operational guards and attempt relative module loads. The offline
+runner now temporarily disables operational feature flags, uses the regional32
+fixture default, and removes destination/state, notification and API-key values
+within that R process. All prior values are restored on exit, including errors;
+the shell and actual staging daily settings remain intact. The regression
+command below enables staging-like flags before running the full offline suite
+and verifies restoration afterward, without live source or publication calls:
+
+```r
+source("scripts/test-update-cycle-timing-staging-env.R")
+```
+
 Local tests and demonstration passed; the next authorized step is a full
 staging daily cycle with real measurements. Commit the explicit paths in
 `scripts/update-cycle-timing-files.txt` and push the existing development branch.
