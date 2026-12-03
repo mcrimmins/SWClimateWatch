@@ -35,7 +35,7 @@ testthat::test_that("both deploy callers run the promotion gate before uploads",
  withr::local_dir(project42)
  code<-readLines("scripts/deploy-site-s3.R")
  gate<-grep('check_streamflow_expansion_daily(report',code,fixed=TRUE)
- upload<-grep('map_hotlinks <- stage_map_hotlinks',code,fixed=TRUE)
+ upload<-grep('map_hotlinks <- swc_timing_run("Stage stable map links"',code,fixed=TRUE)
  testthat::expect_length(gate,1L)
  testthat::expect_true(gate<upload)
  testthat::expect_false(any(grepl("check_streamflow_expansion_daily",readLines("scripts/publish-site-s3.R"),fixed=TRUE)))

@@ -2,6 +2,7 @@
 .swc_daily_module_files <- Filter(function(x) is.character(x)&&length(x)==1L,
   lapply(sys.frames(),function(frame) frame$ofile))
 source(file.path(dirname(tail(.swc_daily_module_files,1)[[1]]),"monthly-publish.R"))
+source(file.path(dirname(tail(.swc_daily_module_files,1)[[1]]),"workflow-timing.R"),local=TRUE)
 source(file.path(dirname(tail(.swc_daily_module_files,1)[[1]]),"site-cache.R"),local=TRUE)
 source(file.path(dirname(tail(.swc_daily_module_files,1)[[1]]),"acis-station-monthly-climatology.R"),local=TRUE)
 rm(.swc_daily_module_files)
@@ -738,6 +739,8 @@ run_swc_daily_publish <- function(
     stop("Expected one run date.", call. = FALSE)
   }
   started <- Sys.time()
+  timing_context <- swc_timing_context("daily")
+  on.exit(swc_timing_restore(timing_context), add=TRUE)
   record <- data.frame(
     run_id = paste0(format(started, "%Y%m%dT%H%M%SZ", tz = "UTC"),
                     "-", Sys.getpid()),
@@ -773,7 +776,7 @@ run_swc_daily_publish <- function(
                             if (!identical(destination,
                                            swc_daily_publish_live_destination()))
                               paste0(" Destination: ", destination) else ""))
-    prism <- prism_update()
+    prism <- swc_timing_run("PRISM update","daily-component",prism_update())
     if (!is.list(prism) || !is.data.frame(prism$summary) ||
         nrow(prism$summary) != 1L ||
         !"data_changed" %in% names(prism$summary)) {
@@ -784,11 +787,11 @@ run_swc_daily_publish <- function(
                             if (record$prism_data_changed) "new or revised data"
                             else "no data change", "."))
     stage <- "Daily Explorer update"
-    explorer <- explorer_update()
+    explorer <- swc_timing_run("Daily Explorer update","daily-component",explorer_update())
     if (!is.list(explorer) || !identical(explorer$status, "STAGED"))
       stop("Daily Explorer did not return a staged result; publication stopped.")
     stage <- "optional weather maps"
-    weather <- tryCatch(weather_update(today),error=function(error) {
+    weather <- tryCatch(swc_timing_run("Weather update","daily-component",weather_update(today)),error=function(error) {
       if (exists("disable_weather_circulation",mode="function"))
         try(disable_weather_circulation(),silent=TRUE)
       list(status="ERROR",error=conditionMessage(error))
@@ -817,27 +820,27 @@ run_swc_daily_publish <- function(
       send("warning",paste0("Latest retained weather maps are ",weather$lag_days,
         " days old. Core publishing will continue; check source freshness and backfill status."))
     stage <- "storm report update"
-    storm_reports <- storm_reports_update(today)
+    storm_reports <- swc_timing_run("Storm report update","daily-component",storm_reports_update(today))
     if(!is.list(storm_reports)||length(storm_reports$status)!=1L||
       !storm_reports$status%in%c("DISABLED","READY","PARTIAL","UNAVAILABLE"))stop("Invalid storm report update result.")
     if(storm_reports$status%in%c("PARTIAL","UNAVAILABLE"))send("warning","Storm reports have stale or missing dates; verified cached data and explicit unavailable notices will be published. Retries resume next run.")
     stage <- "NWS hazard update"
-    nws_hazards <- nws_hazards_update(today)
+    nws_hazards <- swc_timing_run("NWS hazard update","daily-component",nws_hazards_update(today))
     if(!is.list(nws_hazards)||length(nws_hazards$status)!=1L||
       !nws_hazards$status%in%c("DISABLED","READY","PARTIAL","UNAVAILABLE"))stop("Invalid NWS hazard update result.")
     if(nws_hazards$status%in%c("PARTIAL","UNAVAILABLE"))send("warning","NWS hazard archives have stale or missing windows; coverage notices are shown and automatic retries resume next run.")
     stage <- "Streamflow update"
-    streamflow <- streamflow_update(today)
+    streamflow <- swc_timing_run("Streamflow and flood update","daily-component",streamflow_update(today))
     if(!is.list(streamflow)||!streamflow$status%in%c("DISABLED","READY","PARTIAL","UNAVAILABLE"))stop("Invalid Streamflow update result.")
     if(streamflow$status%in%c("PARTIAL","UNAVAILABLE"))send("warning","Streamflow refresh incomplete; verified observations retain their dates. Automatic retries resume next run.")
     if(is.list(streamflow$flood_context)&&streamflow$flood_context$status%in%c("PARTIAL","UNAVAILABLE"))send("warning","NOAA flood context is incomplete. Retained references and observations remain dated; automatic retries resume next run.")
     stage <- "wildfire update"
-    wildfire <- wildfire_update(today)
+    wildfire <- swc_timing_run("Wildfire update","daily-component",wildfire_update(today))
     if(!is.list(wildfire)||!wildfire$status%in%c("DISABLED","READY","PARTIAL","UNAVAILABLE"))stop("Invalid wildfire update result.")
     if(wildfire$status=="UNAVAILABLE")stop("No verified wildfire snapshot; publication stopped.")
     if(wildfire$status=="PARTIAL")send("warning","Wildfire refresh incomplete; verified dates and coverage notices remain explicit. Automatic retries resume next run.")
     stage <- "SNODAS update"
-    snow <- tryCatch(snow_update(today), error = function(error) {
+    snow <- tryCatch(swc_timing_run("Snow update","daily-component",snow_update(today)), error = function(error) {
       list(maps = list(status = "ERROR"), error = conditionMessage(error))
     })
     if (!is.list(snow) || !is.list(snow$maps) ||
@@ -858,7 +861,7 @@ run_swc_daily_publish <- function(
       send("warning", "SNODAS quality gate held the new map. The last verified snow page will be retained.")
     }
     stage <- "station update"
-    stations <- tryCatch(station_update(today), error = function(error)
+    stations <- tryCatch(swc_timing_run("Station update","daily-component",station_update(today)), error = function(error)
       list(status = "ERROR", error = conditionMessage(error)))
     if (!is.list(stations) || length(stations$status) != 1L ||
         is.na(stations$status))
@@ -872,7 +875,7 @@ run_swc_daily_publish <- function(
                              " delayed station caches; see the station update log."))
     }
     stage <- "monthly climate update"
-    monthly <- monthly_update(today)
+    monthly <- swc_timing_run("Monthly Climate update","daily-component",monthly_update(today))
     if(!is.list(monthly)||length(monthly$status)!=1L||is.na(monthly$status)) stop("Monthly update returned an invalid result.")
     if(!identical(monthly$status,"DISABLED")) {
       if(isTRUE(monthly$needs_attention)) send("warning",swc_monthly_summary_line(monthly))
@@ -885,11 +888,11 @@ run_swc_daily_publish <- function(
       "; SNODAS: ", record$snow_status,
       "; stations: ", stations$status, "."))
     stage <- "interactive viewer update"
-    interactive <- interactive_update(today)
+    interactive <- swc_timing_run("Interactive Maps preparation","daily-component",interactive_update(today))
     if(!is.list(interactive)||length(interactive$status)!=1L||!interactive$status %in% c("READY","REUSED","DISABLED"))
       stop("Interactive Maps refresh failed; publication stopped.")
     stage <- "site publication"
-    current <- site_fingerprint()
+    current <- swc_timing_run("Fingerprint source site","fingerprint",site_fingerprint())
     previous <- swc_daily_publish_read_marker(marker_path)
     changed <- isTRUE(force_publish) || (is.list(wildfire) && wildfire$status %in% c("READY","PARTIAL")) || (is.list(streamflow) && streamflow$status %in% c("READY","PARTIAL")) || is.null(previous) ||
       !identical(current, previous)
@@ -906,7 +909,7 @@ run_swc_daily_publish <- function(
                             summary_lines = lines)))
     }
     send("progress", "Rendering and validating the site, then syncing it to S3.")
-    publication <- publish(dry_run = dry_run)
+    publication <- swc_timing_run("Site publication","publication-total",publish(dry_run = dry_run))
     if(is.list(publication) && is.data.frame(publication$weather_report) &&
         is.list(weather) && weather$status %in% c("READY","PARTIAL"))
       weather$coverage <- publication$weather_report
@@ -918,7 +921,7 @@ run_swc_daily_publish <- function(
       record$status <- "PREVIEW"
     } else {
       # Render may refresh generated source files, so store its final signature.
-      swc_daily_publish_write_marker(marker_path, site_fingerprint())
+      swc_daily_publish_write_marker(marker_path, swc_timing_run("Fingerprint published source site","fingerprint",site_fingerprint()))
       record$status <- "PUBLISHED"
       record$published <- TRUE
     }

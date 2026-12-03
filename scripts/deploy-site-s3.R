@@ -1,5 +1,8 @@
 # Render and deploy Southwest Climate Watch from the project root in RStudio.
 # Sourcing this file defines functions only; it never uploads by itself.
+.swc_deploy_module_files<-Filter(function(x)is.character(x)&&length(x)==1L,lapply(sys.frames(),function(frame)frame$ofile))
+source(file.path(dirname(tail(.swc_deploy_module_files,1)[[1]]),"..","R","workflow-timing.R"),local=TRUE)
+rm(.swc_deploy_module_files)
 
 swc_deploy_destination <- function(destination) {
   if (length(destination) != 1L || is.na(destination) ||
@@ -91,13 +94,16 @@ swc_deploy_write_cache_policy <- function(output_dir) {
   path
 }
 
-swc_deploy_run <- function(command, args, label) {
+swc_deploy_run <- function(command, args, label, .execute=system2) {
   message(label, "...")
-  status <- system2(command, args = args, stdout = "", stderr = "")
-  if (!identical(as.integer(status), 0L)) {
-    stop(label, " failed (exit status ", status, "); S3 upload stopped.", call. = FALSE)
-  }
-  invisible(status)
+  category<-if(grepl("^Render",label))"render"else if(grepl("^Validate",label))"validation"else if(grepl("^(Upload|Preview|Apply cache|Record completed)",label))"upload"else "cached-staging"
+  swc_timing_run(label,category,{
+    status <- .execute(command, args = args, stdout = "", stderr = "")
+    if (!identical(as.integer(status), 0L)) {
+      stop(label, " failed (exit status ", status, "); S3 upload stopped.", call. = FALSE)
+    }
+    invisible(status)
+  })
 }
 
 swc_deploy_stage_cached_sources <- function(rscript, destination,
@@ -157,6 +163,8 @@ deploy_swc_site <- function(
     delete = FALSE,
     render = TRUE,
     extra_validation = NULL) {
+  timing_context<-swc_timing_context("publication")
+  on.exit(swc_timing_restore(timing_context),add=TRUE)
   destination <- swc_deploy_destination(destination)
   if(tolower(Sys.getenv("SWC_DAILY_CONNECTED"))=="true") {
     source("R/daily-explorer-connected-publication.R",local=TRUE)
@@ -209,15 +217,15 @@ deploy_swc_site <- function(
     }
     source(file.path("R","site-cache.R"),local=TRUE)
     quarto <- swc_deploy_quarto()
-    swc_deploy_stage_cached_sources(rscript, destination)
+    swc_timing_run("Cached source staging","cached-staging-total",swc_deploy_stage_cached_sources(rscript, destination))
     if (file.exists("site/pages/interactive-maps.qmd")) {
       source(file.path("R","interactive-map-site.R"),local=TRUE)
-      validate_interactive_map_site()
+      swc_timing_run("Validate cached Interactive Maps","validation",validate_interactive_map_site())
     }
-    swc_cache_version_app(file.path("site","daily-explorer"))
-    swc_cache_version_app(file.path("site","stations"))
-    if(tolower(Sys.getenv("SWC_DAILY_CONNECTED_STAGING"))=="true") stage_connected_trial()
-    if(tolower(Sys.getenv("SWC_DAILY_CONNECTED"))=="true") stage_connected_publication()
+    swc_timing_run("Version Daily Explorer browser assets","cached-staging",swc_cache_version_app(file.path("site","daily-explorer")))
+    swc_timing_run("Version Station browser assets","cached-staging",swc_cache_version_app(file.path("site","stations")))
+    if(tolower(Sys.getenv("SWC_DAILY_CONNECTED_STAGING"))=="true") swc_timing_run("Stage connected trial","cached-staging",stage_connected_trial())
+    if(tolower(Sys.getenv("SWC_DAILY_CONNECTED"))=="true") swc_timing_run("Stage connected publication","cached-staging",stage_connected_publication())
     swc_deploy_run(quarto, c("render", "site"), "Render Quarto site")
   }
   output_dir <- file.path(project_dir, "site", "_site")
@@ -229,7 +237,7 @@ deploy_swc_site <- function(
     c("scripts/validate-map-products.R", "--require-rendered"),
     "Validate rendered maps and pages"
   )
-  validation <- swc_deploy_validation_summary()
+  validation <- swc_timing_run("Read map validation summaries","validation",swc_deploy_validation_summary())
   swc_deploy_run(rscript, "scripts/check-current-map-groups.R", "Validate grouped Current Maps")
   swc_deploy_run(rscript, "scripts/check-prism-monthly-publication.R", "Validate Monthly Climate")
   swc_deploy_run(rscript, "scripts/check-climate-of-region-publication.R", "Validate Climate of the Region")
@@ -238,33 +246,33 @@ deploy_swc_site <- function(
   if (file.exists("site/pages/interactive-maps.qmd"))
     swc_deploy_run(rscript,"scripts/check-interactive-map-publication.R","Validate Interactive Maps before upload")
   source(file.path("R", "daily-publish.R"), local = TRUE)
-  swc_daily_publish_validate_explorer(output_dir)
+  swc_timing_run("Validate Explorer publication","validation",swc_daily_publish_validate_explorer(output_dir))
   source(file.path("R", "conditions-synopsis-site.R"), local = TRUE)
-  validate_conditions_synopsis_publication(output_dir, destination)
+  swc_timing_run("Validate synopsis publication","validation",validate_conditions_synopsis_publication(output_dir, destination))
   output_dir <- normalizePath(output_dir, winslash = "/", mustWork = TRUE)
-  if (!is.null(extra_validation)) extra_validation(output_dir)
+  if (!is.null(extra_validation)) swc_timing_run("Extra publication validations","validation",extra_validation(output_dir))
   if(tolower(Sys.getenv("SWC_EXPLORER_FRAME_SIZING_CHECK"))=="true") {
     source("R/explorer-frame-sizing.R",local=TRUE)
-    check_explorer_frame_assets(output_dir)
+    swc_timing_run("Validate event-frame sizing assets","validation",check_explorer_frame_assets(output_dir))
     source("R/streamflow-expansion-daily.R",local=TRUE)
     source("R/streamflow-flood-daily.R",local=TRUE)
     report<-read.csv(file.path(flood_daily_root(),"workflow-status.csv"),stringsAsFactors=FALSE)
-    check_streamflow_expansion_daily(report$run_date)
+    swc_timing_run("Validate expanded gauge timeline","validation",check_streamflow_expansion_daily(report$run_date))
   }
-  if(tolower(Sys.getenv("SWC_DAILY_CONNECTED"))=="true") validate_connected_publication(output_dir)
-  if(tolower(Sys.getenv("SWC_DAILY_CONNECTED_STAGING"))=="true") validate_connected_trial(output_dir)
+  if(tolower(Sys.getenv("SWC_DAILY_CONNECTED"))=="true") swc_timing_run("Validate connected publication","validation",validate_connected_publication(output_dir))
+  if(tolower(Sys.getenv("SWC_DAILY_CONNECTED_STAGING"))=="true") swc_timing_run("Validate connected trial","validation",validate_connected_trial(output_dir))
   if(tolower(Sys.getenv("SWC_DAILY_WY2025_STAGING"))=="true"&&tolower(Sys.getenv("SWC_DAILY_CONNECTED_STAGING"))!="true")
-    validate_wy2025_trial(output_dir)
+    swc_timing_run("Validate WY2025 trial","validation",validate_wy2025_trial(output_dir))
   if(tolower(Sys.getenv("SWC_DAILY_ARCHIVE_STAGING"))=="true")
-    validate_daily_archive_trial(output_dir)
+    swc_timing_run("Validate archive trial","validation",validate_daily_archive_trial(output_dir))
   # Derive hotlinks from the fully validated rendered output, including any
   # optional weather quarantine applied above. No climate processing occurs.
   for(file in c("config.R","acis-prism.R","process-prism.R","map-product-site.R","map-hotlinks.R"))
     source(file.path("R",file),local=TRUE)
-  map_hotlinks <- stage_map_hotlinks(output_dir,destination)
-  validate_map_hotlinks(output_dir)
-  cache_policy_path<-swc_deploy_write_cache_policy(output_dir)
-  migrate_cache<-isTRUE(dry_run)||!swc_deploy_cache_policy_current(aws,destination,region)
+  map_hotlinks <- swc_timing_run("Stage stable map links","cached-staging",stage_map_hotlinks(output_dir,destination))
+  swc_timing_run("Validate stable map links","validation",validate_map_hotlinks(output_dir))
+  cache_policy_path<-swc_timing_run("Write cache-policy marker","cached-staging",swc_deploy_write_cache_policy(output_dir))
+  migrate_cache<-isTRUE(dry_run)||!swc_timing_run("Read remote cache-policy marker","upload-metadata",swc_deploy_cache_policy_current(aws,destination,region))
   swc_deploy_run(aws,
     swc_deploy_hotlink_sync_args(output_dir,destination,region,dry_run),
     if(dry_run)"Preview stable map links" else "Upload stable map links")
@@ -287,7 +295,7 @@ deploy_swc_site <- function(
   if (dry_run) {
     message("Dry run complete; no S3 objects were changed.")
   } else {
-    commit_conditions_synopsis_publication(destination)
+    swc_timing_run("Record synopsis publication","publication-metadata",commit_conditions_synopsis_publication(destination))
     message("Site sync complete: ", destination)
   }
   invisible(list(destination = destination, dry_run = dry_run, delete = delete,
