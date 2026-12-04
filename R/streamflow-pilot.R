@@ -9,7 +9,8 @@ streamflow_sites <- function() data.frame(
 
 streamflow_text <- function(x) if(is.null(x)||!length(x))"" else paste(unlist(x),collapse="; ")
 streamflow_request <- function(collection, params=list(), cache_dir="data/raw/streamflow-pilot",
-    download=TRUE, refresh=FALSE, metrics=new.env(parent=emptyenv()), request_limit=60L) {
+    download=TRUE, refresh=FALSE, metrics=new.env(parent=emptyenv()), request_limit=60L, metadata_repair=FALSE) {
+  if(metadata_repair&&(!identical(collection,"time-series-metadata")||!refresh))stop("Metadata repair requires an explicit series-metadata refresh.")
   if(!grepl("^(latest-daily|daily|time-series-metadata|monitoring-locations)(/USGS-[0-9]+)?$",collection))stop("Unsupported USGS collection.")
   dir.create(cache_dir,recursive=TRUE,showWarnings=FALSE)
   base<-"https://api.waterdata.usgs.gov/ogcapi/v1/collections/"
@@ -34,6 +35,11 @@ streamflow_request <- function(collection, params=list(), cache_dir="data/raw/st
       if(metrics$requests>=request_limit)stop("Pilot request budget reached; rerun to reuse verified cache.")
       remaining<-if(is.null(metrics$deadline))45 else as.numeric(difftime(metrics$deadline,Sys.time(),units="secs"))
       if(remaining<=0)stop("Streamflow source-time budget reached; retain verified data and retry later.")
+      if(metadata_repair) {
+        used<-if(is.null(metrics$metadata_repair_requests))0L else metrics$metadata_repair_requests
+        if(used>=2L)stop("Streamflow series-metadata repair budget reached; retain verified data and retry later.")
+        metrics$metadata_repair_requests<-used+1L
+      }
       metrics$requests<-metrics$requests+1L
       message("USGS ",collection," page ",pages," (request ",metrics$requests,"/",request_limit,")")
       req<-httr2::request(url)|>httr2::req_timeout(min(45,remaining))|>httr2::req_user_agent("SWClimateWatch-local-streamflow-pilot")
@@ -113,6 +119,33 @@ streamflow_summary <- function(data, cutoff) {
     numeric_days=sum(is.finite(data$cfs)),reported_days=sum(data$reported),window_days=nrow(data))
 }
 
+streamflow_primary_series <- function(meta,cutoff) {
+  primary<-Filter(function(f)identical(f$properties$statistic_id,"00003")&&
+    identical(f$properties$unit_of_measure,"ft^3/s")&&identical(f$properties$computation_period_identifier,"Daily")&&
+    identical(f$properties$primary,"Primary"),meta)
+  if(length(primary)>1L)primary<-Filter(function(f){
+    last<-as.Date(substr(streamflow_text(f$properties$end),1,10));first<-as.Date(substr(streamflow_text(f$properties$begin),1,10))
+    !is.na(last)&&!is.na(first)&&last>=cutoff-7L&&first<=cutoff
+  },primary)
+  primary
+}
+
+streamflow_resolve_primary <- function(id,cutoff,request,download,metrics) {
+  params<-list(monitoring_location_id=id,parameter_code="00060",statistic_id="00003",limit=1000L)
+  before<-if(is.null(metrics$requests))0L else metrics$requests
+  meta<-request("time-series-metadata",params)
+  primary<-streamflow_primary_series(meta,cutoff)
+  after<-if(is.null(metrics$requests))0L else metrics$requests
+  # Only repair a failed cached selection. A fresh ambiguous response is final;
+  # cache-only builds never request data. Normal live request/time limits still apply.
+  if(length(primary)!=1L&&download&&after==before) {
+    meta<-request("time-series-metadata",params,refresh_override=TRUE,metadata_repair=TRUE)
+    primary<-streamflow_primary_series(meta,cutoff)
+  }
+  if(length(primary)!=1L)stop("Expected exactly one current primary daily-mean discharge series.")
+  primary[[1]]
+}
+
 build_streamflow_pilot <- function(cutoff=Sys.Date()-1L, refresh=FALSE, download=TRUE,
     sites=streamflow_sites(),output_dir="data/diagnostics/streamflow-pilot",daily_rows_provider=NULL,
     metrics=new.env(parent=emptyenv()),request_limit=60L,cache_dir="data/raw/streamflow-pilot") {
@@ -123,8 +156,8 @@ build_streamflow_pilot <- function(cutoff=Sys.Date()-1L, refresh=FALSE, download
   if(!nrow(sites)||anyDuplicated(sites$id)||any(!grepl("^USGS-[0-9]+$",sites$id)))stop("Invalid pilot gauge selection.")
   start<-cutoff-89L;root<-output_dir
   dir.create(file.path(root,"hydrographs"),recursive=TRUE,showWarnings=FALSE)
-  request<-function(collection,params=list(),refresh_override=refresh)streamflow_request(collection,params,
-    refresh=refresh_override,download=download,metrics=metrics,request_limit=request_limit,cache_dir=cache_dir)
+  request<-function(collection,params=list(),refresh_override=refresh,metadata_repair=FALSE)streamflow_request(collection,params,
+    refresh=refresh_override,download=download,metrics=metrics,request_limit=request_limit,cache_dir=cache_dir,metadata_repair=metadata_repair)
   coverage<-list();inventory<-list()
   for(state in c(AZ="04",NM="35")) {
     label<-if(state=="04")"AZ"else"NM"
@@ -145,16 +178,8 @@ build_streamflow_pilot <- function(cutoff=Sys.Date()-1L, refresh=FALSE, download
       expected_state<-if(selected$state[i]=="AZ")"04"else"35"
       if(!identical(p$state_code,expected_state)||!identical(p$site_type_code,"ST")||length(coords)!=2L||any(!is.finite(coords)))
         stop("Gauge is not a located stream site in its expected state.")
-      meta<-request("time-series-metadata",list(monitoring_location_id=id,parameter_code="00060",statistic_id="00003",limit=1000L))
-      primary<-Filter(function(f)identical(f$properties$statistic_id,"00003")&&
-        identical(f$properties$unit_of_measure,"ft^3/s")&&identical(f$properties$computation_period_identifier,"Daily")&&
-        identical(f$properties$primary,"Primary"),meta)
-      if(length(primary)>1L)primary<-Filter(function(f){
-        last<-as.Date(substr(streamflow_text(f$properties$end),1,10));first<-as.Date(substr(streamflow_text(f$properties$begin),1,10))
-        !is.na(last)&&!is.na(first)&&last>=cutoff-7L&&first<=cutoff
-      },primary)
-      if(length(primary)!=1L)stop("Expected exactly one current primary daily-mean discharge series.")
-      series<-primary[[1]]$id
+      primary<-streamflow_resolve_primary(id,cutoff,request,download,metrics)
+      series<-primary$id
       if(is.null(daily_rows_provider)) {
         f<-request("daily",list(monitoring_location_id=id,time_series_id=series,parameter_code="00060",statistic_id="00003",
           datetime=paste(start,cutoff+1L,sep="/"),limit=1000L))
@@ -167,7 +192,7 @@ build_streamflow_pilot <- function(cutoff=Sys.Date()-1L, refresh=FALSE, download
       c(list(id=id,series_id=series,name=p$monitoring_location_name,state=selected$state[i],river=selected$river[i],lat=coords[2],lon=coords[1],
         source_refresh_status=if(is.null(attr(rows,"refresh_status")))"VERIFIED_SOURCE" else attr(rows,"refresh_status"),
         time_zone=streamflow_text(p$time_zone_abbreviation),drainage_sqmi=p$drainage_area,
-        record_begin=primary[[1]]$properties$begin,record_end=primary[[1]]$properties$end,
+        record_begin=primary$properties$begin,record_end=primary$properties$end,
         record_note="Observation metadata bounds are not the reference-year bounds of the published historical statistics.",
         usgs_url=paste0("https://waterdata.usgs.gov/monitoring-location/",id,"/"),
         hydrograph=paste0("hydrographs/",id,".json"),csv=paste0("hydrographs/",id,".csv")),streamflow_summary(data,cutoff))

@@ -112,7 +112,10 @@ configuration, runs readiness and the complete daily publication, reacquires
 the lock, and verifies:
 
 - READY live 42-gauge refresh with the requested completed-day cutoff and no
-  metadata/statistics/bootstrap requests in the warm daily path;
+  statistics/bootstrap requests in the daily path. Failed cached primary-series
+  selection can make at most two series-metadata repair requests per run; these
+  are counted in `metadata_repair_requests` and must account for every metadata
+  request. The existing 60-request and 60-second limits still apply;
 - the seven-request NOAA budget and no more than six reference refreshes;
 - source/rendered release identity, all 42 gauge histories, combined collapsed
   flood section and both WY2025/WY2026 archive release markers;

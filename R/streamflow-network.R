@@ -98,6 +98,14 @@ streamflow_network_eligibility <- function(directory,sites,events) {
   do.call(rbind,output)
 }
 
+streamflow_network_metadata_budget <- function(summary) {
+  repair<-summary$metadata_repair_requests
+  if(is.null(repair))repair<-0L # Previously accepted reports had no repairs.
+  ordinary<-summary$metadata_requests
+  length(repair)==1L&&length(ordinary)==1L&&is.finite(repair)&&is.finite(ordinary)&&
+    repair==as.integer(repair)&&repair>=0L&&repair<=2L&&ordinary==repair
+}
+
 run_streamflow_network <- function(cutoff,mode=c("bootstrap","incremental_live","cache_replay"),download=TRUE,
     root="data/diagnostics/streamflow-network-pilot",state_dir=file.path(root,"state"),
     sites=streamflow_network_sites(),cache_dir="data/raw/streamflow-pilot",statistics_cache="data/raw/streamflow-statistics",stop_on_rate_limit=FALSE) {
@@ -141,13 +149,18 @@ run_streamflow_network <- function(cutoff,mode=c("bootstrap","incremental_live",
     max_query_days=if(nrow(event_table))max(event_table$query_days)else 0L,
     bootstrap_gauges=sum(event_table$bootstrap),changed_dates=sum(event_table$changed_dates),
     complete_source_refresh=complete,seconds=elapsed,target_seconds=60,
-    within_runtime_target=mode=="incremental_live"&&complete&&elapsed<=60&&metadata_requests==0L&&statistics$workload$requests==0L&&all(!event_table$bootstrap))
+    within_runtime_target=FALSE)
+  summary$metadata_repair_requests<-if(is.null(metrics$metadata_repair_requests))0L else metrics$metadata_repair_requests
+  summary$within_runtime_target<-mode=="incremental_live"&&complete&&elapsed<=60&&metrics$requests<=60L&&
+    streamflow_network_metadata_budget(summary)&&statistics$workload$requests==0L&&all(!event_table$bootstrap)
   write.csv(eligibility,file.path(root,"eligibility.csv"),row.names=FALSE,na="")
   write.csv(eligibility,file.path(viewer,"eligibility.csv"),row.names=FALSE,na="")
   write.csv(event_table,file.path(root,paste0(mode,"-gauges.csv")),row.names=FALSE)
   write.csv(summary,file.path(root,"last-run.csv"),row.names=FALSE)
   history<-file.path(root,"benchmark-history.csv")
   previous<-if(file.exists(history))read.csv(history,stringsAsFactors=FALSE)else summary[FALSE,]
+  # Preserve pre-repair benchmark history when the new counter is introduced.
+  if(!"metadata_repair_requests"%in%names(previous))previous$metadata_repair_requests<-rep(0L,nrow(previous))
   write.csv(rbind(previous,summary),history,row.names=FALSE)
   print(table(eligibility$status));print(summary,row.names=FALSE)
   message(configured,"-gauge assessment: ",root,"; production and other pilot outputs were not changed.")

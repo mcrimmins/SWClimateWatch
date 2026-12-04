@@ -43,11 +43,12 @@ seed_streamflow_expansion_daily <- function() {
 check_streamflow_expansion_daily <- function(run_date=Sys.Date()) {
  if(Sys.getenv("SWC_STREAMFLOW_NETWORK")!="expanded42")stop("Verify this run with SWC_STREAMFLOW_NETWORK=expanded42.")
  source("R/streamflow-daily.R",local=TRUE);source("R/streamflow-flood-daily.R",local=TRUE)
+ source("R/streamflow-network.R",local=TRUE)
  cutoff<-as.character(as.Date(run_date)-1L);ids<-streamflow_active_ids()
  status<-read.csv(file.path(streamflow_daily_root(),"workflow-status.csv"),stringsAsFactors=FALSE)
  last<-read.csv(file.path(streamflow_daily_root(),"candidate/last-run.csv"),stringsAsFactors=FALSE)
  if(nrow(status)!=1L||status$status!="READY"||status$gauges!=42L||status$cutoff!=cutoff||
-    nrow(last)!=1L||last$cutoff!=cutoff||last$configured!=42L||!isTRUE(last$within_runtime_target)||last$requests>60L||last$metadata_requests!=0L||last$statistics_requests!=0L||last$bootstrap_gauges!=0L)stop("Expanded Streamflow did not pass the complete warm live daily target.")
+    nrow(last)!=1L||last$cutoff!=cutoff||last$configured!=42L||last$built!=42L||!isTRUE(last$complete_source_refresh)||!isTRUE(last$within_runtime_target)||last$seconds>60||last$requests>60L||!streamflow_network_metadata_budget(last)||last$statistics_requests!=0L||last$bootstrap_gauges!=0L)stop("Expanded Streamflow did not pass the complete warm live daily target.")
  source_flow<-streamflow_verify_snapshot(file.path(streamflow_daily_root(),"release"))
  flood<-read.csv(file.path(flood_daily_root(),"workflow-status.csv"),stringsAsFactors=FALSE);validate_flood_run_status(flood,as.character(run_date))
  stopifnot(flood$gauges==42L,flood$daily_flow_cutoff==cutoff,flood$reference_refreshes<=6L)
