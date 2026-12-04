@@ -892,10 +892,19 @@ run_swc_daily_publish <- function(
     if(!is.list(interactive)||length(interactive$status)!=1L||!interactive$status %in% c("READY","REUSED","DISABLED"))
       stop("Interactive Maps refresh failed; publication stopped.")
     stage <- "site publication"
-    current <- swc_timing_run("Fingerprint source site","fingerprint",site_fingerprint())
     previous <- swc_daily_publish_read_marker(marker_path)
-    changed <- isTRUE(force_publish) || (is.list(wildfire) && wildfire$status %in% c("READY","PARTIAL")) || (is.list(streamflow) && streamflow$status %in% c("READY","PARTIAL")) || is.null(previous) ||
-      !identical(current, previous)
+    publication_required <- isTRUE(force_publish) ||
+      (is.list(wildfire) && wildfire$status %in% c("READY","PARTIAL")) ||
+      (is.list(streamflow) && streamflow$status %in% c("READY","PARTIAL")) || is.null(previous)
+    if (publication_required) {
+      # The comparison cannot change the decision. Keep publication validators
+      # and the fresh post-render fingerprint used for the success marker.
+      message("Pre-publication fingerprint skipped: publication already required.")
+      changed <- TRUE
+    } else {
+      current <- swc_timing_run("Fingerprint source site","fingerprint",site_fingerprint())
+      changed <- !identical(current, previous)
+    }
     record$site_changed <- changed
     if (!changed) {
       record$status <- "SKIPPED_UNCHANGED"

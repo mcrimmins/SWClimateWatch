@@ -18,6 +18,6 @@ local({
   dir.create(out,recursive=TRUE,showWarnings=FALSE)
   Sys.setenv(SWC_TIMING_ENABLED="true",SWC_TIMING_PATH=file.path(out,"events.csv"))
   Sys.unsetenv(c("SWC_TIMING_RUN_ID","SWC_TIMING_PARENT_SPAN"))
-  result<-testthat::test_dir("tests/testthat",filter="^(workflow-timing|update-enabled-prism-maps|deploy-site-s3|daily-update|daily-publish|streamflow42-production)$",reporter="summary",stop_on_failure=TRUE)
+  result<-testthat::test_dir("tests/testthat",filter="^(conditional-fingerprint|workflow-timing|update-enabled-prism-maps|deploy-site-s3|daily-update|daily-publish|streamflow42-production)$",reporter="summary",stop_on_failure=TRUE)
   message("PASS: offline workflow timing, map plans, daily orchestration and publication safeguards. No live commands or requests.")
 })

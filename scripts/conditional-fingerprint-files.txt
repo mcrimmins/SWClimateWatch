@@ -1,0 +1,6 @@
+R/daily-publish.R
+scripts/test-update-cycle-timing.R
+scripts/test-conditional-fingerprint.R
+scripts/conditional-fingerprint-files.txt
+tests/testthat/test-conditional-fingerprint.R
+docs/conditional-fingerprint.md
