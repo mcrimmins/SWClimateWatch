@@ -23,6 +23,7 @@ Run locally in RStudio from the project root:
 
 ```r
 source("scripts/test-streamflow-metadata-repair.R")
+source("scripts/test-streamflow-metadata-repair-staging-env.R")
 ```
 
 The suite uses synthetic source responses and temporary output to test stale
@@ -30,6 +31,13 @@ Tucson metadata, repaired-cache reuse, offline behavior, ambiguity, source failu
 request/rate/time bounds, network accounting and older benchmark CSV history.
 It also runs the existing pilot, rolling-state, daily retention and 42-gauge
 rollout tests. It makes no live requests or publication changes.
+
+The runner temporarily isolates operational settings and credentials inside the R
+process, restoring the caller's environment even if a test fails. The staging-env
+regression verifies this under the expanded42 and flood-context settings. Without
+that isolation, baseline synthetic retry fixtures inherit the live 42-gauge gate
+and fail before the real refresh begins; this is a test-runner failure, not a
+failed live metadata repair.
 
 Before another full staging publication, pin the tested commit on staging and
 run a Streamflow-only live update under its daily lock and existing staging
