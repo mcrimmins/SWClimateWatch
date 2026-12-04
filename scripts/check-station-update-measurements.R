@@ -1,0 +1,20 @@
+# Read the measured run and staged roster; write reports only beside its CSV.
+measurement_path<-Sys.getenv("SWC_TIMING_PATH",unset="")
+measurement_run<-Sys.getenv("SWC_TIMING_RUN_ID",unset="")
+if(!nzchar(measurement_path)||!nzchar(measurement_run))stop("Load the measured run's timing path and ID first.")
+options(swc.station.timing.path=measurement_path,swc.station.timing.run=measurement_run)
+source("scripts/review-station-update-timing.R")
+roster<-read.csv("site/stations/station-explorer-data.csv",stringsAsFactors=FALSE)
+expected<-as.character(unique(roster$uid))
+observed<-as.character(station_timing_review$stations$uid)
+if(length(expected)!=62L||!setequal(expected,observed))stop("Measured station UIDs differ from the accepted 62-station roster.")
+if(nrow(station_timing_review$incomplete))stop("Station timing spans are incomplete.")
+stages<-station_timing_review$spans
+required<-c("station.refresh_and_build","station.period_summaries","station.chart_details",
+  "station.seasonal_plots","station.publication_audit","station.atomic_stage","station.validate_candidate_snapshot")
+if(!all(required%in%stages$stage[stages$status=="COMPLETE"]))stop("Required station timing stages are missing or unsuccessful.")
+directory<-dirname(measurement_path)
+write.csv(station_timing_review$categories,file.path(directory,"station-categories.csv"),row.names=FALSE)
+write.csv(station_timing_review$stations,file.path(directory,"station-uids.csv"),row.names=FALSE)
+write.csv(stages,file.path(directory,"station-spans.csv"),row.names=FALSE)
+message("PASS: complete station measurements for all 62 staged UIDs; category and UID reports saved.")

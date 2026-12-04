@@ -356,7 +356,7 @@ swc_daily_publish_station_context <- function() {
 }
 
 swc_daily_publish_update_stations <- function(today = Sys.Date()) {
-  context<-swc_daily_publish_station_context()
+  context<-swc_timing_run("station.load_modules","station-input",swc_daily_publish_station_context())
   context$run_swc_station_beta_update(today = today)
 }
 

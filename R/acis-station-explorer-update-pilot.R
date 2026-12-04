@@ -1,5 +1,6 @@
 # Resumable, unpublished daily station-explorer refresh. Source the station
 # inventory, daily-pilot, current-prototype, and explorer-prototype modules first.
+if(!exists("swc_timing_run",mode="function"))source("R/workflow-timing.R",local=TRUE)
 
 plan_acis_station_explorer_refresh <- function(stations, cached, as_of) {
   as_of <- as.Date(as_of)
@@ -25,6 +26,8 @@ run_acis_station_explorer_update_pilot <- function(
                           "reference-network", "daily"),
     output_dir = file.path(swc_acis_station_dir,
                            "station-explorer-prototype")) {
+  timing_context<-swc_timing_context("station-refresh")
+  on.exit(swc_timing_restore(timing_context),add=TRUE)
   as_of <- as.Date(as_of)
   if (length(as_of) != 1L || is.na(as_of) ||
       length(max_requests) != 1L || is.na(max_requests) ||
@@ -38,12 +41,12 @@ run_acis_station_explorer_update_pilot <- function(
       length(build_page) != 1L || is.na(build_page)) {
     stop("Invalid station explorer update options.")
   }
-  stations <- acis_reference_station_table(stations_path)
-  cached <- lapply(seq_len(nrow(stations)), function(i) {
+  stations <- swc_timing_run("station.read_inventory","station-input",acis_reference_station_table(stations_path))
+  cached <- swc_timing_run("station.read_observation_caches","station-input",lapply(seq_len(nrow(stations)), function(i) {
     acis_station_read_daily_cache(acis_station_daily_cache_path(
       stations$uid[[i]], cache_dir), stations$uid[[i]])
-  })
-  before <- plan_acis_station_explorer_refresh(stations, cached, as_of)
+  }))
+  before <- swc_timing_run("station.plan_refresh","station-input",plan_acis_station_explorer_refresh(stations, cached, as_of))
   pending <- which(before$pending)
   scheduled <- head(pending, as.integer(max_requests))
   message(sprintf("ACIS explorer pilot: %d records; %d current; %d scheduled; %d deferred.",
@@ -59,7 +62,7 @@ run_acis_station_explorer_update_pilot <- function(
   for (i in scheduled) {
     station <- stations[i, , drop = FALSE]
     message(sprintf("Refreshing %s (%s).", station$name, station$sid))
-    tryCatch({
+    tryCatch(swc_timing_run(paste0("station.uid.",station$uid,".refresh_observations"),"station-refresh",{
       update_acis_station_daily_cache(
         station, as_of = as_of, refresh_days = as.integer(refresh_days),
         cache_dir = cache_dir, fetch = fetch)
@@ -67,20 +70,20 @@ run_acis_station_explorer_update_pilot <- function(
         acis_station_daily_cache_path(station$uid, cache_dir), station$uid)
       if (is.null(updated)) stop("Updated cache could not be read.")
       cached[[i]] <- updated
-    }, error = function(e) {
+    }), error = function(e) {
       failures <<- c(failures,
                      paste(station$sid, conditionMessage(e), sep = ": "))
       message("  Refresh failed: ", conditionMessage(e))
     })
   }
-  after <- plan_acis_station_explorer_refresh(stations, cached, as_of)
+  after <- swc_timing_run("station.plan_after_refresh","station-input",plan_acis_station_explorer_refresh(stations, cached, as_of))
   page <- NA_character_
   page_as_of <- as.Date(NA)
   if (isTRUE(build_page) && !all(vapply(cached, is.null, logical(1)))) {
     page_as_of <- acis_station_explorer_page_date(cached, as_of)
-    result <- build_acis_station_explorer_prototype(
+    result <- swc_timing_run("station.build_explorer","station-total",build_acis_station_explorer_prototype(
       as_of = page_as_of, stations = stations, cached = cached,
-      output_dir = output_dir)
+      output_dir = output_dir))
     page <- result$page
     message(sprintf("Local explorer preview built for %s; %d station caches behind the target date.",
                     as.character(page_as_of), sum(after$pending)))

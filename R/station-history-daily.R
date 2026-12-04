@@ -1,5 +1,6 @@
 # Optional daily history overlay. The normal station publisher still performs
 # the atomic directory swap, preserving the entire last good page on failure.
+if(!exists("swc_timing_run",mode="function"))source("R/workflow-timing.R",local=TRUE)
 swc_station_history_enabled <- function() {
   value <- tolower(trimws(Sys.getenv("SWC_STATION_HISTORY","false")))
   if (!value %in% c("true","false","1","0","yes","no")) stop("Invalid SWC_STATION_HISTORY value.")
@@ -24,7 +25,7 @@ swc_station_history_update <- function(
   completed <- FALSE
   on.exit(if(!completed)write.csv(data.frame(status="ERROR",page_date=unique(current$as_of),staged=FALSE),summary_path,row.names=FALSE),add=TRUE)
   # No ACIS calls: use only observations just updated by the normal station job.
-  history <- build_station_custom_dates_pilot(stations,cache_dir,history_dir)$summary
+  history <- swc_timing_run("station.history_build_chunks","station-history-build",build_station_custom_dates_pilot(stations,cache_dir,history_dir))$summary
   lock <- filelock::lock(file.path(history_dir,"build.lock"),timeout=0)
   if(is.null(lock))stop("Another historical station cache job is running.")
   on.exit(filelock::unlock(lock),add=TRUE)
@@ -36,12 +37,12 @@ swc_station_history_update <- function(
   }
   catalog_hash <- unname(tools::md5sum(file.path(history_dir,"catalog.json")))
   files <- c("catalog.json",files);hashes <- c(catalog_hash,hashes)
-  copied <- station_history_copy(files,history_dir,custom,hashes,preserve_dates=TRUE)
+  copied <- swc_timing_run("station.history_copy_payloads","station-history-copy",station_history_copy(files,history_dir,custom,hashes,preserve_dates=TRUE))
   copied <- copied + station_history_refresh_assets(source_dir,source_dir)
   write.csv(data.frame(status="READY",stations=nrow(stations),current_cutoff=unique(current$as_of),historical_chunks=history$years),
     file.path(source_dir,"integration-summary.csv"),row.names=FALSE)
   write.csv(data.frame(file=files,md5=hashes),file.path(source_dir,"history-checksums.csv"),row.names=FALSE)
-  validate_station_history_integration(source_dir)
+  swc_timing_run("station.history_validate_integration","station-history-validation",validate_station_history_integration(source_dir))
   # Remove only obsolete generated annual/index JSON from this diagnostics copy.
   existing <- list.files(file.path(custom,"history"),recursive=TRUE,full.names=FALSE)
   generated <- existing[grepl("^[0-9]+/([0-9]{4}-|index-)[a-f0-9]+[.]json$",existing)]
@@ -59,9 +60,9 @@ swc_station_history_update <- function(
 swc_station_beta_finish <- function(
     source_dir="data/diagnostics/acis-stations/station-explorer-prototype",destination="site/stations",
     enabled=swc_station_history_enabled(),history_update=swc_station_history_update,stage=swc_station_beta_stage) {
-  history <- if(enabled)history_update(source_dir=source_dir) else NULL
+  history <- if(enabled)swc_timing_run("station.history_overlay","station-total",history_update(source_dir=source_dir)) else NULL
   # No station directory is replaced until its optional history is also ready.
-  snapshot <- stage(source_dir=source_dir,destination=destination)
+  snapshot <- swc_timing_run("station.atomic_stage","station-total",stage(source_dir=source_dir,destination=destination))
   if(!is.null(history)) {
     history$staged <- TRUE
     if(!is.null(attr(history,"summary_path")))write.csv(history,attr(history,"summary_path"),row.names=FALSE)

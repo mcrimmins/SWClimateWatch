@@ -67,7 +67,7 @@ swc_profile_staging_main() {
   printf 'export SWC_EXPLORER_FRAME_SIZING_CHECK=true\n' >> "$temporary_config"
 
   echo "1/4: Offline tests and cached monthly-page reconciliation (outside the measured daily run)..."
-  Rscript scripts/test-update-cycle-timing.R
+  Rscript scripts/test-station-update-timing.R
   Rscript scripts/stage-cached-prism-monthly-site.R
   export SWC_TIMING_ENABLED=true
   export SWC_TIMING_RUN_ID="$measurement_id"
@@ -102,7 +102,12 @@ swc_profile_staging_main() {
   [[ "$(git -C /home/crimmins/RProjects/SWClimateWatch rev-parse HEAD)" == "$(cat "$measurement_dir/production-commit-before.txt")" ]]
   echo "4/4: Save a compact timing report..."
   Rscript scripts/review-update-cycle-timing.R > "$measurement_dir/review.txt" 2>&1
-  tar -czf "$measurement_dir/timing-reports.tar.gz" -C "$measurement_dir" events.csv stages.csv totals.csv measurement-summary.csv review.txt
+  if ! Rscript scripts/check-station-update-measurements.R > "$measurement_dir/station-review.txt" 2>&1; then
+    cat "$measurement_dir/station-review.txt"
+    echo "STOP: staging publication finished, but station timing verification needs attention. Reports were retained."
+    return 1
+  fi
+  tar -czf "$measurement_dir/timing-reports.tar.gz" -C "$measurement_dir" events.csv stages.csv totals.csv measurement-summary.csv review.txt station-categories.csv station-uids.csv station-spans.csv station-review.txt
   echo "PASS: full staging daily timing run published and verified; production code and configuration unchanged."
   echo "Measurements: $measurement_dir"
   echo "Share: $measurement_dir/timing-reports.tar.gz"
