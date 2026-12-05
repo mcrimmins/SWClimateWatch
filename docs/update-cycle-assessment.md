@@ -107,3 +107,201 @@ November monthly downloads pending on December 2, and one weather date awaiting
 retry. Keep these freshness issues separate from performance conclusions and
 check the completed December 3 result. Nothing was changed on the VM by this
 local review; no optimization or saving has been demonstrated yet.
+
+## December 3 completed staging measurement
+
+Run `staging-20261203T123458-1830947` completed the full staging daily workflow
+in **1h 38m 45s** (runner 5,926 s, exit 0). Measurement validation passed:
+**78 completed spans, 26 map families, zero failed spans**. Source/rendered
+42-gauge/flood/timeline checks, six sizing assets and both 730-date archive
+release markers passed. Permanent staging/production environment checksums
+matched, and the wrapper confirmed production code was unchanged.
+
+This is a catch-up plus monthly-rollover workload, not a directly comparable
+steady daily run: 30 PRISM fields changed/processed, six Explorer dates rebuilt,
+three SNODAS grids processed, and November Monthly Climate completed with 21
+changed inputs and 24 products built in about 5m 55s. Existing queued weather
+and Wildfire gaps remained explicit. The printed timing evidence gives:
+
+- Site-publication parent span: **1,307.794 s** (about 21m 48s), containing
+  cached staging, rendering, validation and uploads.
+- Mutable pages/assets/data upload child span: **110.053 s** (about 1m 50s).
+- Post-publication source fingerprint, outside the publication parent:
+  **80.392 s** (about 1m 20s).
+
+Do not add the upload child to its publication parent. The complete
+`events.csv`, `stages.csv` and `totals.csv` have now been reviewed locally; the
+ranked findings follow below. No optimization
+or instrumentation-overhead conclusion follows from this heavier run alone.
+Reports are on the VM under the staging state directory's
+`update-cycle-timing/staging-20261203T123458-1830947/`, packaged as
+`timing-reports.tar.gz`. The offline-test environment isolation fix was required
+before this attempt; the first attempt stopped before the measured daily cycle.
+
+## Detailed review of the copied staging report
+
+Source: `data/diagnostics/update-cycle-timing/staging-20261203-timing-reports.tar.gz`.
+All five archive members are regular report files. Calculations use END spans
+and direct parent links. Root and sibling intervals had no overlap greater than
+20 ms; root spans account for about 99.96% of the 5,925-second workflow. Parent
+totals are not added to their children.
+
+| Measured work | Elapsed | Interpretation |
+| --- | --- | --- |
+| PRISM update, including map families | 41m 11s | Largest top-level component |
+| All 26 map families, within PRISM | 39m 57s | Nested inside PRISM, not an additional cost |
+| Dry-spell family, within map total | 22m 42s | 57% of map-family time; 23% of full workflow |
+| Complete station update | 18m 36s | History chunk refresh was only about 95 s of this total |
+| Cached publication staging, including connected staging and stable links | 8m 37s | Parent/child double-counting excluded |
+| Publication validations | 6m 30s | Connected-publication validation alone: 3m 25s |
+| Monthly Climate | 5m 55s | November build/revision cycle; not an every-day cost |
+| Quarto rendering | 3m 57s | Smaller than calculation/staging costs |
+| Two source-site fingerprints | 2m 57s | 96.414 s before publication, 80.392 s afterward |
+| Three publication upload passes | 2m 42s | Mutable-data pass: 1m 50s of this total |
+| Interactive Maps preparation | 2m 00s | Later reuse/validation investigation target |
+
+Dry-spell maps and station updating are independent and together consumed
+41.8% of the workflow. Other costly map families were wet-day intensity
+(2m 56s), very-wet contribution (2m 46s), temperature rolling percentiles
+(2m 30s) and precipitation percentiles (1m 57s).
+
+Recommended priorities, based on measurements and code review:
+
+1. **Small first implementation: conditional pre-publication fingerprint.**
+   The code hashes the source tree before checking flags that already require
+   publication (READY Streamflow/Wildfire or explicit force). Make this scan
+   conditional while preserving source/preflight checks and post-success marker
+   semantics. The measured pre-scan is 96 s; this is an opportunity, not a
+   demonstrated saving. Keep the final fingerprint until an equally safe
+   replacement is tested.
+2. **First substantial investigation: dry-spell cache behavior.** The existing
+   code already reuses verified same-date caches and can increment from the
+   previous calendar day. Missing/invalid previous-day parents, revised sources
+   or non-advancing seasonal samples fall back to a historical raster
+   calculation. A missing parent is plausible in this multi-day catch-up, but
+   the report does not identify the actual branch. Confirm manifest/log
+   provenance and compare ordinary next-day, gap, revision and leap-date cases.
+   Preserve thresholds, missingness, censored-lookback guards and percentiles.
+3. **Station internals, then reuse unaffected work.** Add substage timings for
+   observation refresh, period/historical summaries, daily chart normals and
+   records, monthly references, seasonal plots, audit and final staging. Some
+   reference caches already exist; check their reuse/invalidation before adding
+   new caches. The 95-second history timer does not explain the 18m 36s total;
+   the remaining time is not yet attributable to any one station operation.
+4. **Repeated immutable archive verification and copying decisions.** Connected
+   staging used 3m 09s and connected validation 3m 25s; whole-site fingerprints
+   also rescan source archives. Reuse verified evidence bound to exact release
+   contents and validator policy while still checking changed source/rendered
+   assets. Do not replace integrity checks with unchecked modification times or
+   remove them wholesale.
+5. **Other map families, then render/upload refinements.** Identify expensive
+   subcalculations and cache paths before parallelizing. A broad incremental
+   Quarto-render or upload-policy overhaul is not the first choice given these
+   measured costs.
+
+No total-runtime target or guaranteed saving is established from this single
+catch-up/month-rollover sample. Streamflow/flood (~16 s), storm reports (~6 s)
+and Wildfire (~43 s) are small relative to the leading costs; preserve their
+coverage, retries and selected refresh policies. No operational code or VM
+settings were changed during this report review.
+
+## December 4 VM dry-spell provenance: revise optimization priority
+
+The original staging build log identifies two complete historical-reference
+passes for the December 2 target: 365-day lookback (8m 09s), then 730-day
+lookback (13m 29s). Together those reported computations account for about 95%
+of the 22m 42s dry-spell map-family span. Expansion was required by the existing
+lookback-censoring guard, not an arbitrary display setting.
+
+The subsequent manifest output explains the cache-path difference:
+
+- Staging has November 29 (direct, built November 30) and December 2 (direct,
+  built December 3 at 20:07:51 UTC). It has no recorded November 30 or December 1
+  parents in this interval. The current implementation requires the immediately
+  previous calendar day for incremental reuse, explaining the catch-up fallback.
+- Production records incremental builds for November 28, 29, 30 and December 1,
+  2 and 3. The December 3 cache was built December 4 at 15:07:56 UTC. Each
+  recorded parent points to the previous day and each parent file exists.
+- All shown records use cache version 3, the 1991–2020 reference, centered
+  five-day samples (150 layers), a 730-day lookback and zero censored cells.
+
+Production's ordinary next-day reference-cache path is therefore working. The
+22-minute historical rebuild must not be treated as a routine production cost
+or promised saving on every run. This does not measure the actual per-family
+production duration; the production code has not yet received the timing change.
+
+Revised order after the already tested conditional-fingerprint change:
+
+1. Instrument station-update internals and measure ordinary new-date versus
+   cached work; the catch-up station parent span was 18m 36s, but only about
+   95 seconds was its historical-chunk refresh.
+2. Investigate repeated connected-archive staging/validation and source hashing
+   while preserving source/rendered integrity gates.
+3. Keep a faster direct dry-spell rebuild as a bounded lower-priority resilience
+   task for staging gaps, bootstrap, revisions and invalidated parents. A correct
+   optimized direct computation is preferable to assuming stepped catch-up is
+   faster: the synthetic stepped benchmark did not demonstrate a benefit.
+
+No operational algorithm, cache, VM checkout or configuration was changed by
+this provenance review. Do not copy production cache files into staging without
+a separately verified transfer procedure or bypass revision/checksum guards.
+
+## December 4 assessment closed: stability release closeout
+
+User decision: stop additional runtime optimization and close this assessment.
+The preliminary estimate of 5–10 minutes of possible savings did not justify
+additional complexity. It was not a demonstrated performance gain. The priority
+lists above document the investigation and are no longer an active implementation
+plan. No new freeze/reference caches, historical-summary caches, archive-check
+reuse or incremental rendering changes were implemented for these proposals.
+
+The accepted scope is the already tested workflow/station timing instrumentation,
+conditional pre-publication fingerprint and correctness fix for stale USGS series
+metadata. Preserve the final fingerprint and successful-publication marker rules;
+do not weaken roster, source/rendered, checksum or freshness gates.
+
+### Staging evidence
+
+- Tested commit: `ae08e27ba85ae34c6f8014eed7b797ff62b33a06`.
+- Streamflow-only live run: all 42 gauges through December 3, 2026; 43 requests,
+  including one series-metadata repair for Santa Cruz at Tucson; 11.81 seconds
+  end-to-end; zero stale/failed gauges, zero bootstrap/statistics requests.
+  Forty gauges supported historical categories and two were observations-only.
+- Full measured run: `staging-20261204T145138-1945937`; 899 spans, zero failed
+  spans, zero map families (generation correctly skipped by the cache policy).
+  Publication completed in 1,212.696 seconds. This is a publication duration,
+  not a measured total daily duration or an optimization saving.
+- All 62 station UID measurements passed. Station update was 604.666 seconds;
+  exclusive period summaries 167.277 seconds and freeze calculations 161.649
+  seconds. These child costs are included in the station total.
+- Other observed stages: Quarto 236.999 seconds, connected validation 215.921,
+  connected staging 181.514, Interactive Maps preparation 129.707, main asset
+  upload 111.130, final source fingerprint 81.964. Timers can overlap.
+- The staging wrapper verified dated expanded42/flood/source-rendered releases,
+  both archive markers, frame-sizing assets and complete publication timings
+  before creating the nine-file report bundle. It checks staging/production
+  configuration hashes and production HEAD remain unchanged.
+
+The earlier failed timing run was correctly stopped before upload when Tucson
+was absent from the 42-gauge candidate. Its cached metadata end date had aged
+beyond the selector's seven-day tolerance. The repair refreshes metadata only
+after failed cached selection, at most two HTTP requests per run within the
+existing 60-request/time limits, and still rejects ambiguous/failing sources.
+The first repair trial stopped in offline tests because they inherited live
+expanded42 settings; the runner now isolates and restores its environment.
+The inherited-settings regression and live repair subsequently passed.
+
+### Release acceptance still required
+
+Staging acceptance does not establish production deployment. Promote the tested
+maintenance release through the normal locked production process, then verify a
+successful scheduled production cycle, current source dates and retry notices,
+all 42 gauges, dated flood context, both archive years and publication checks.
+Production promotion and scheduled-run acceptance remain unconfirmed here.
+The current production schedule/configuration must not be changed merely to
+collect more performance measurements.
+
+Existing CORe retries, month-rollover readiness/reconciliation and warning
+attribution remain ordinary operational follow-ups. Keep the agreed 14-day
+storm-report refresh; broader late-report polling stays low priority. These
+follow-ups do not reopen the efficiency assessment or require new cache policy.

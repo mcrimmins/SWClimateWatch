@@ -1,6 +1,6 @@
 # Development roadmap
 
-Planning review: November 23, 2026. This is the consolidated backlog, not a
+Planning review: December 4, 2026. This is the consolidated backlog, not a
 commitment to enable every candidate product. No production settings change
 when this document is edited.
 
@@ -14,6 +14,117 @@ its implementation files as part of roadmap planning.
 
 ## Operational baseline
 
+December 4 decision: close the update-cycle efficiency assessment and stop
+additional runtime optimization. The user judged the preliminary 5–10 minute
+potential saving insufficient to justify further complexity; that estimate was
+not a measured saving. No new station calculation caches, archive-validation
+shortcuts or incremental rendering changes are selected. Preserve the existing
+data freshness, request/time budgets, publication gates and archive retention.
+
+Stability evidence for the tested maintenance release: staging commit
+`ae08e27ba85ae34c6f8014eed7b797ff62b33a06` includes observational workflow/station
+timings, the conditional fingerprint change and bounded stale USGS series
+metadata repair. The live Streamflow-only check restored all 42 gauges through
+December 3 in 11.81 seconds with 43 requests, including one Tucson metadata
+repair, zero failed/stale gauges and no bootstrap/statistics requests. The
+subsequent full timed staging cycle recorded **899 complete spans, zero failed
+spans** and a **20m 13s publication**; all 62 station measurements passed and the
+report bundle was produced. Publication checks include source/rendered rosters,
+dated flood context, shared timeline populations and both retained archive years.
+The runner checks production HEAD/configuration and permanent staging settings
+remain unchanged. This is staging acceptance, not production rollout evidence.
+
+Remaining release closeout: promote the tested maintenance changes through the
+normal controlled production procedure, then confirm a scheduled production run
+retains expanded42, both archive years, existing validation/success-marker
+behavior and source freshness/retry notices. Production promotion and that
+scheduled-run acceptance are **not yet confirmed**. Keep this as operational
+stability work; do not reopen the efficiency project or promise a runtime saving.
+See [assessment closure](update-cycle-assessment.md#december-4-assessment-closed-stability-release-closeout)
+and [metadata repair](streamflow-metadata-repair.md).
+
+December 1 production completion: the user reviewed and accepted the expanded
+42-gauge Streamflow network, automatic daily updates and Wildfire/NWS hazard
+grey-box fixes at `ccb5034ec94b0ec3e140c5d147e2589178d9e8c0`. The full production
+workflow published in **39m 31s**, exited 0, and passed all promotion checks.
+Streamflow was READY through November 30: **42 gauges, 42 requests, 10.07 s**.
+Historical categories were available for 39 gauges on that date; two sites are
+observations-only and one lacked a current numeric category. Configured sites
+and daily eligible counts must remain distinct. NOAA flood context was READY:
+**35 matches, 26 threshold sites, 20 impact sites**, seven requests and six
+reference refreshes in 6.36 s. Exact source/rendered rosters, dated snapshots,
+timeline populations and shared controls passed. All six event-frame sizing
+assets matched source/rendered output, and the user confirmed the production
+layout. Both WY2025/WY2026 release markers passed unchanged: **730 archive
+dates**. All **54 current and 352 historic** map checks passed. No promotion
+remains for the expansion or layout fixes; the original 32-gauge network remains
+the benchmark control, while production daily updates use expanded42.
+See [42-gauge production procedure](streamflow42-production.md).
+
+Operational follow-ups before/alongside the efficiency review: confirm the next
+scheduled run preserves expanded42 and both archives; monitor November Monthly
+Climate availability (October remains the verified published release) and the
+single November 30 CORe date queued for retry (29/30 recent and 90/91 Explorer
+dates available). The first promotion attempt stopped before upload because
+November inputs were pending and the checked-out monthly page had no verified
+retained release. Cached Monthly Climate reconciliation restored the accepted
+release, after which promotion succeeded. Review moving that reconciliation
+ahead of the monthly readiness check so a future checkout/month rollover does
+not repeat this ordering failure; do not bypass publication validation. Six
+empty-range min/max warnings remain to trace to their generating stage. These
+follow-ups do not reopen the accepted 42-gauge release.
+
+November 30 wildfire production completion: wildfire events, the standard
+Daily Explorer integration and automatic daily updates are complete at
+`f9fbe7657817712a965aa8cb83513bb42f44efb7`. The production daily workflow
+published in 40m 38s and exited 0. Wildfire was READY through November 29,
+using verified caches with zero requests and zero retries pending (40.75 s).
+Source/rendered checks passed for the shared controls, reviewed timeline rows
+and hover assets, all 26 navigation partitions and both completed archive years
+(730 archive dates). All 54 current and 352 historic map checks passed.
+The existing daily schedule has the wildfire opt-in enabled; no production
+promotion remains. A fresh scheduled incremental source refresh still needs
+monitoring: this accepted production run reused staging's verified inputs.
+The separate CORe warning covered one missing date already queued for retry.
+The gray-space layout follow-up was completed and accepted in production
+December 1; see the current completion entry above.
+
+November 29 production confirmation: the user reviewed and accepted Streamflow,
+flood context, Explorer section-jump navigation and automatic daily updates on
+production. This increment is complete; no staging or production promotion
+remains. The reviewed network includes 32 USGS gauges (30 with eligible
+historical statistics and two observations-only sites), a rolling 90-day
+observation window, and NOAA context for 29 matched locations, including 22
+with thresholds and 18 with impact descriptions. All Streamflow/flood content
+shares one collapsed Explorer section; gauge and availability tables are
+collapsed by default. The hydrograph defaults to seven days for a single-day
+map selection. Current NOAA snapshots retain their own dates and are hidden
+when viewing earlier dates. WY2025 and WY2026 remain part of the connected
+Explorer. See [production guide](streamflow-production.md).
+
+The accepted November 28 staging NOAA refresh used one request, 284,143 bytes
+and 2.93 seconds. These are staging measurements, not production timing.
+The November 30 production log now supplies an operational timing baseline:
+32 Streamflow requests took 9.3 seconds; NOAA flood context used six requests
+and four seconds, with 29 matches, 22 threshold sites and 18 impact sites.
+Monitor scheduled freshness, cache reuse and archive retention separately.
+
+November 27 checkpoint: the combined Daily Explorer and both completed-year
+archives are published in production. The accepted full staging daily run
+retained WY2025 and WY2026; production's subsequent site-only publication
+completed in 21m 55s with 54/54 current and 352/352 historic map checks passing.
+Both archive releases and connected navigation passed publication validation.
+Weather coverage was 29/30 recent dates and 85/86 Explorer dates, with no wind
+overlays withheld. The hazard-index sealing and full-screen entry ordering
+fixes passed before upload. No archive promotion remains; today's scheduled
+production daily run and retention of both archive years still need confirmation.
+See [production guide](daily-explorer-connected-production.md).
+
+Cleanup is paused at read-only audit/recovery/preflight preparation; no removal
+of audited map images has occurred. Keep recovery archives and operational
+release directories. Review the November 27 daily result before retiring the
+two completed-year transfer packages. See [cleanup checkpoint](#cleanup-after-archive-acceptance).
+
 November 23 NWS hazards: development, full staging daily acceptance and
 production publication are complete at `9d3a19126a95aa88af2459e0de7307d823b717eb`.
 The production run published in 29m 46s and exited 0. Hazard refresh was READY:
@@ -21,8 +132,9 @@ The production run published in 29m 46s and exited 0. Hazard refresh was READY:
 no stale/deferred windows or pending retries (85.264 s). Source/rendered checks
 passed for 83 Explorer dates and 897 reports across 84 report dates. Weather
 coverage was complete; 54 current and 352 historic maps passed validation.
-Permanent daily opt-in was part of the promotion procedure; monitor the next
-scheduled cron run separately. Daily Explorer backfill is the next increment.
+Permanent daily opt-in was part of the promotion procedure; monitor subsequent
+scheduled runs separately. The initial two-year Explorer backfill is now also
+published, as recorded in the November 27 checkpoint above.
 
 Historical November 18 repository baseline: [PR #1](https://github.com/mcrimmins/SWClimateWatch/pull/1)
 merged `codex/daily-explorer` into `main` with merge commit
@@ -413,12 +525,16 @@ that work ahead of discretionary features.
 | Priority | Work | Next bounded step and completion evidence |
 | --- | --- | --- |
 | P0 — ongoing operations | Monitor the confirmed production release | Historical Station Conditions and automatic refresh are confirmed complete in production November 22, following the successful November 21 workflow and full payload checks. Check the next scheduled history/Snow refresh and reuse; monitor plotting warnings, weather freshness/retries and the December monthly cycle. GA4 Realtime collection still needs confirmation. |
+| Complete — monitor | Streamflow, flood context and automatic daily updates | User confirmed production November 29: 32 gauges, linked hydrographs and historical categories, 29 NOAA matches, 22 threshold sites and 18 impact sites; one collapsed section, Explorer jump navigation and bounded daily refresh. Staging live NOAA refresh used one request in 2.93 s. Monitor the next scheduled production run separately. See [production guide](streamflow-production.md). |
 | Complete — monitor | NWS hazards and automatic daily updates | Production confirmed November 23 at `9d3a191`: 2,073 events, no stale/deferred/pending windows, source/rendered checks passed. Daily refresh used two requests in 85.264 s; full publication took 29m 46s and exited 0. Monitor the next scheduled cron run. See [daily guide](nws-hazards-daily.md). |
-| Next — seasonal checks, then bounded expansion | Daily Explorer backfill | July benchmark/navigation and full staging daily-run retention passed November 24. Review winter and quiet-weather windows, then plan resumable WY2025 batches before WY2026. Multi-year production rollout and cleanup remain separate acceptance steps. See [scope below](#daily-explorer-backfill-scope). |
+| Complete — scheduled retention check pending | Daily Explorer backfill | WY2025 and WY2026 (730 completed-year dates) plus current conditions are connected and published. Full staging daily retention and production publication passed; confirm the next scheduled production run retains both years. Additional years are not selected. See [scope below](#daily-explorer-backfill-scope). |
+| Paused — no map deletion | Storage cleanup | Laptop and both VM audits and verified recovery bundles are complete. Fresh-reference/checksum preflight is implemented and tested locally, with deletion disabled and the production-run gate unverified. Review completed transfer packages after today's run; resume map cleanup separately if useful. |
 | Complete — monitor | Merge into main and align laptop/VM checkouts | PR #1 merged November 18 at `e1deb036`; laptop `main` and both pinned VM checkouts match. Reviewed source passed 3,878 R assertions and 18 JavaScript suites; both VM readiness checks exited 0. No new publication occurred. Confirm the next scheduled production run separately. |
 | Status reconciliation — no new build selected | Historic Years release records | Older entries still describe archive staging as pending after the later promotion work. Reconcile the VM release bundles, rendered year coverage and release notes against the WY1896-WY2025 target before assigning new archive development; do not repeat accepted map builds solely to fix stale roadmap wording. See [release guide](historic-monthly-backfill-staging.md). |
-| Development — daily integration ready for staging | Daily Explorer local storm reports | November 22: viewer, timeline and Reports in view passed staging review. Incremental daily refresh, last-good cache, retry queue and pre-upload validation are implemented and locally tested. Full staging daily run and production promotion remain pending; warning polygons are separate. See [daily guide](storm-reports-daily.md). |
-| Deferred until after more development | Operational and viewer performance | Deferred by the user November 22. Retain the plan to compare ordinary consecutive new-date runs, isolate staging/render/S3 costs and measure phone/slower-network behavior. The 16.153 s history-preparation timer is not end-to-end overhead. Routine failure/freshness monitoring continues. |
+| Complete — monitor | Daily Explorer local storm reports | Production refresh and report publication checks were confirmed alongside November 23 hazards: 897 reports across 84 report dates, with no stale or missing report dates. Counts, timing alignment, coupled table and Reports in view remain live. See [daily guide](storm-reports-daily.md). |
+| Complete — monitor | 42-gauge expansion and grey-box fixes | User accepted production December 1 at `ccb5034`: full daily publication 39m 31s, exit 0; 42 gauge requests in 10.07 s; NOAA 35 matches/26 threshold/20 impact sites in 6.36 s. Source/rendered rosters, timeline populations, six sizing assets and both archive years passed. Automatic expanded42 updates enabled. See [promotion evidence](streamflow42-production.md). |
+| Closed — no further optimization selected | Update-cycle efficiency assessment | December 4 user decision: the preliminary 5–10 minute potential saving does not justify additional caching/rendering/validation complexity. Measurements and cache provenance are recorded; full staging cycle passed with 899 spans and zero failures. Retain tested instrumentation, conditional fingerprints and the stale-metadata correctness repair. No total-runtime saving is claimed. Viewer/browser performance was not assessed and no new viewer work is selected. See [closure evidence](update-cycle-assessment.md#december-4-assessment-closed-stability-release-closeout). |
+| Pending — operational release closeout | Tested daily-run maintenance release | Staging accepted at `ae08e27`: all 42 gauges refreshed with one bounded metadata repair; full publication, station timing checks and archive checks passed. Production promotion and a subsequent successful scheduled production cycle still require confirmation. Preserve freshness/retry reporting, monthly readiness checks, success markers and exact source/rendered rosters; further runtime optimization is not part of this closeout. |
 | Complete — monitor | Historical Station Conditions and automatic updates | Production confirmed November 22 after the November 21 full daily run: two tabs, full-record custom dates, linked chart tables and daily CSVs for 62 stations/5,948 annual chunks. Twelve chunks rebuilt and 5,936 reused in 16.153 s preparation, with no extra observation requests. Source/rendered data and page-date checks passed. See [release guide](station-history-daily.md). |
 | Complete — monitor | Interactive Snow viewer and automatic updates | User confirmed corrected staging and production November 17, including ordering fix `bf159b6`. Four Snow metrics follow the verified Current Snow release, preserve native cells/masks and transparent zero SWE, and refresh automatically in daily/site-only publication. Source/rendered checks passed for November 17 with seven-day change available; 54 current and 352 historic maps passed. Confirm the next scheduled run separately. See [release evidence and workflow](interactive-map-snow-daily.md). |
 | Complete — monitor | Raster plotting geometry fixes | User confirmed staging and production November 17 at `d00e5b9794a22cbf4c69222a913f31bccf00a2fe`. Native-size tiles protect sparse/singleton axes; dense maps retain the fast path. The two freeze-free products were rebuilt from cached grids. Local 63-field audit, seven-pair comparison and geometry/current/freeze/snow regression checks passed. No statistical-cache migration. See [findings and rebuild guide](raster-plot-geometry.md). |
@@ -449,6 +565,254 @@ Heat metrics remain deferred until spring 2027; AI remains deferred. External
 dashboard embedding/Arizona-only exports and GA4 Realtime remain follow-ups.
 
 ### Next increments — recommendations pending selection
+
+December 4 closure supersedes the optimization recommendations and pending
+staging-measurement wording in the dated assessment entries below. Those entries
+are retained as development history. Complete the maintenance release's normal
+production verification separately; do not start the proposed station-cache,
+archive-reuse or rendering changes.
+
+December 4 station substage instrumentation implemented locally: refresh/input
+planning, per-UID thresholds/freeze/period summaries, chart normals/records and
+monthly references, seasonal/page work, audit, history, copying and snapshot
+validation now use the shared parent-linked timing events. Offline tests passed
+for unchanged values/JSON and preserved failure/last-good staging protection;
+existing station, history, fingerprint and publication regression suites passed.
+A synthetic local demo and reader aggregate exclusive category/UID times to
+avoid nested double-counting. No request/cache policy or operational algorithm
+changed, and no VM code/settings were updated. Real full staging measurements
+and any performance savings remain pending. See
+[local station timing checks](station-update-timing.md).
+
+December 4 dry-spell assessment implemented locally: a bounded read-only cache
+audit checks selected target/previous-day metadata, cache checksums, source
+signatures, layer dates and existing leap/reference-sample guards. A synthetic
+benchmark exercises the unchanged builder for reuse, next-day increments,
+three-day jumps, explicitly stepped catch-up, historical revisions, leap days
+and year boundaries, with exact direct-control/missingness comparisons. The
+first synthetic runs passed; stepping was not inherently faster on tiny grids.
+Local November 3/4 audit showed valid reuse/incremental candidates. This does
+not reconstruct the VM's December 3 cache branch or explain every operation in
+the full 22m 42s map-family span. Reports and synthetic caches stay under
+diagnostics; no operational cache, algorithm or VM setting changed. See
+[local audit and benchmark commands](dry-spell-cache-review.md).
+
+December 3 first efficiency change implemented locally: pre-publication source
+fingerprinting is conditional when existing force/Streamflow/Wildfire flags or
+an absent valid marker already require publication. Ordinary unchanged-source
+comparison, publication validation and fresh post-render success markers remain.
+Offline regressions passed for all required-publication branches, unchanged and
+changed sources, preview, validation/upload errors and final fingerprint failure,
+including inherited staging feature settings. No VM code or settings changed;
+staging acceptance and measured savings remain pending. See
+[local verification commands](conditional-fingerprint.md).
+
+December 3 local timing instrumentation: shared run/span start/end events now
+cover individual map families, daily components, cached staging, asset
+versioning, connected staging, Quarto rendering, validation, fingerprints and
+separate upload/metadata passes. Existing map-family timing rows are retained
+on error exits. Offline checks exercise real dispatch/publication orchestration
+with mocked external work, preserve values/errors and validation gates, and
+check that nested timing context is restored. A synthetic local demonstration
+and report reader are available; those durations are not runtime benchmarks.
+No VM code, current job, production setting, cache policy or publication has
+changed. Staging acceptance and representative real timings remain pending;
+no performance reduction is claimed. See [local test commands](update-cycle-timing.md).
+
+December 3 efficiency assessment started locally: a standalone read-only log
+and VM resource collector is prepared and fixture-tested. It can run from
+`incoming` while production continues, without a checkout update, daily lock,
+source request, project-tree scan, render or publication. Collect bounded recent
+runner logs plus a short CPU/memory/I/O sample, then repeat after completion.
+Separate incomplete runs, readiness checks and promotion-wrapper duplicates;
+do not sum overlapping component timers or infer unmeasured render/upload time.
+Initial VM evidence: December 2's 58m 58s scheduled workflow included a 10m 43s
+PRISM map-products stage, versus skipped maps in December 1's 39m 31s rerun on
+the same commit. December 3's partial capture shows 10m 25s for that stage.
+New-date workloads also rebuilt four Explorer dates and 62 current annual
+station chunks. A short VM sample showed one-core R activity with ample memory
+and zero I/O wait. Prioritize per-map-family and staging/render/validation/upload
+timings; the latter stages lack separate wall times. These are investigation
+targets, not proven avoidable work or measured savings. Check the completed
+December 3 run and its queued freshness retries separately. See
+[collection commands and limits](update-cycle-assessment.md).
+
+December 3 storm-report refresh decision: retain the existing daily refresh of
+the latest 14 UTC report dates and its missing-date/failed-request retries.
+Broader late-report revision polling, weekly extended lookbacks and rotating
+archive-month checks are deferred to a **low-priority future review**, behind
+update-cycle efficiency work. Reports added or corrected outside the 14-day
+window may remain absent or unchanged unless their dates are already queued for
+retry or missing. No refresh implementation, schedule or production setting
+changes are selected for this follow-up.
+
+December 1 release acceptance supersedes the pending staging/production wording
+in the smaller-watershed and frame-sizing checkpoints below. All ten reviewed
+additions and the grey-box fixes are live. Historic Years links into the existing
+Explorer remain the agreed development topic to revisit after the operational
+efficiency review; no additional archive years or gauge additions are selected.
+
+December 1 efficiency follow-up requested: after the current short-term tasks,
+review the increasingly slow update cycle. The user reports a 1h 8m production
+daily run and a slow in-progress staging site update. Record full-run and
+per-stage timings for representative daily and cached publication runs, along
+with VM resource use and any overlapping jobs. Separate downloads/processing,
+copying and reference scans, validation/hashing, Quarto render and S3 upload
+before choosing optimizations. Preserve publication checks, source freshness,
+automatic retries and archive retention while reducing avoidable repeated work.
+This is queued work, not a request to change or stop today's running job.
+
+November 30 smaller-watershed local pilot implemented: 12 candidates assessed
+through November 29; ten passed historical/recent-flow eligibility, Wet Beaver
+Creek was stale and Rio Nambe had no numeric observations in the review window.
+NOAA checks found six matches, five missing records and one out-of-service site.
+The isolated map/table/hydrograph preview includes all exclusions. After the
+initial anonymous rate-limit interruption, the user completed three keyed
+32-versus-42 warm live pairs: all complete/passed; expanded 15.10-26.88 seconds,
+added 2.70-13.01 seconds, 42 requests and about 330 KB. Geographic/redundancy and
+management review retains all ten for an isolated 42-gauge staging trial, with
+explicit imported-water, reservoir and diversion notes and no unregulated-flow
+claim. A verified public-cache bundle, roster-aware review validators and
+staging-only publication scripts are prepared. The user accepted that isolated
+staging review. Standard daily integration is now implemented behind the
+explicit expanded42 setting: verified new-site cache/state seeding, unchanged
+USGS warm runtime/request gates, six rotating NOAA references plus one regional
+inventory request, roster-aware publication checks and full timeline population
+validation. The full standard staging daily run remains pending. Its wrapper
+enables subsequent 42-site staging runs only after acceptance checks pass;
+production remains on the 32-site default until separately promoted. See the
+[full daily staging guide](streamflow-expansion-daily.md).
+See [review and staging commands](streamflow-expansion-staging.md) and the
+[local eligibility/workload guide](streamflow-small-watershed-pilot.md).
+
+November 30 next development scope: assess smaller-watershed Streamflow gauges
+locally before expanding the accepted 32-site production roster. The proposed
+screen contains 12 named candidates (six AZ/six NM), with a possible first
+addition of 6-10 after checking freshness, the primary daily discharge series,
+historical support, regulation/diversions, geographic redundancy and NOAA
+context. Proposed daily cost gate: retain the existing 60-second combined
+Streamflow target and demonstrate no more than 15 seconds of added incremental
+runtime across repeated live benchmarks; bootstrap/reference downloads stay
+outside the daily cycle. Neither the count nor final sites are approved yet.
+Keep daily mean context distinct from instantaneous flood peaks. The current
+32-site implementation contains fixed-count checks that must become roster-aware
+in an isolated pilot before any operational expansion. Historic Years links
+remain the next agreed topic after this work. See
+[smaller-watershed scope](streamflow-small-watershed-scope.md).
+
+November 30 production layout follow-up (deferred by user to the next update):
+December 1 update: the event-frame sizing fix is implemented and verified
+locally, including zero-match filtering, guidance growth/shrink, date changes
+and a 430-pixel viewport. Wildfire now reports intrinsic content height; the
+hazard bridge drops its extra allowance. Coalesced updates and stable gutters
+guard against resize feedback. Staging/publication remain pending; see
+[frame-sizing review](explorer-frame-sizing.md). The original report follows:
+remove the unused gray area beneath Wildfire events and the smaller area below
+NWS watches, warnings and advisories. Wildfire currently reserves a fixed
+1,700-pixel iframe; unused document space can expose the root background.
+Hazards report measured main-content height plus 24 pixels, so review their
+outer margin/padding and background as part of the same fix. Use content-aware,
+stable sizing without restoring date/period resize jitter. Verify opening and
+closing help/details, changing selections, table pagination and narrow screens;
+do not clip content or leave excess blank space. This entry schedules the fix;
+no application, cache, configuration or production files were changed for it.
+
+The wildfire development checkpoints below are retained as history; the
+production-completion entry above is authoritative for current status.
+
+Earlier November 30 checkpoint (superseded by production completion above):
+the user confirmed the corrected
+timeline and wildfire interface. Standard Explorer/daily-workflow integration
+is now prepared for a full staging daily test. Refresh is opt-in, reuses
+historical caches, caps each run at 12 HTTP attempts and retains verified dated
+data with explicit retry/coverage notices on failure. The standard connected
+seal owns the reviewed timeline assets, updated wrappers and wildfire payloads.
+Local workflow/cache/publication tests passed; live VM timing and full staging
+daily acceptance remain pending. No production or permanent scheduled opt-in
+has changed. See [daily staging guide](wildfire-daily.md).
+
+Earlier November 30 wildfire staging preparation: an isolated trial builder, verified
+public-cache seed exporter/importer and staging-only shell runner are ready
+for testing. The seed contains 206 files (about 5.5 MB compressed); maps and
+both archive releases are reused on the VM. The runner checks the published
+staging source seal before upload, validates shared controls/counts and uses
+a separate wildfire-trial prefix. Production and automatic wildfire refresh
+remain unchanged; staging execution and visual acceptance are pending. See
+[staging guide](wildfire-staging.md).
+
+November 29 local Explorer integration: wildfire events now share the connected
+Explorer date, region, trailing 1/7/30-day summary window and precipitation-map/
+UTC timing controls in a local overlay. One collapsed section provides the
+map, linked table and incident details with lazy data loading. A
+compact pair of daily rows adds new wildfire counts and gauges above the
+historical 90th percentile below Reports/Hazards. Hover details retain other
+fire activity counts, low/high flow and eligible-gauge denominators. Added
+timeline selectors and large summary text were removed after local review.
+Seven- and 30-day display grids center the selected date; row labels follow
+measured row centers in short and long windows. Independent weather-mean/
+90-day flow choices retain their meanings and are explained on the page.
+The local review covers 735 dates, including both archive years; the laptop's
+current cache ends October 5, 2026. Initial expanded source preparation used
+43 new requests, 14.71 MB and 96.61 seconds; incident bundles total about
+5.1 MB and are loaded only when needed. Tests passed for 3,600 real-data count
+comparisons and existing product-control regressions; browser checks confirmed
+shared timing, regions, period changes and linked counts. Older unknown-out-date
+incidents are not assumed ongoing across year boundaries. Local user review,
+staging and operational daily integration remain pending. See
+[local integration guide](daily-explorer-wildfire-local.md).
+
+November 29 wildfire local pilot: source assessment and the isolated AZ/NM
+viewer are implemented and validated; user review is pending. Current,
+May–August 2025 and January 2025 cases contain 1,710 incident records in total,
+with separate wildfire/prescribed filters, linked map/table/details and a
+map-bounds summary. Initial build used 27 requests, 8.58 MB and 38.29 s; the
+viewer is about 1.39 MB. Offline replay used zero requests and about 16 s.
+A quiet current-only live benchmark used three requests, 6 KB and 0.97 s;
+busy-season production overhead is not established. Historical details and
+footprints are explicitly latest archived records, not daily reconstructions.
+Twenty-six R assertions and JavaScript filters/CSV checks passed; desktop
+browser selection/search and period labels were checked. No staging or daily
+integration has occurred. See [pilot guide](wildfire-pilot.md).
+
+November 29 local symbol refinement: five acreage-size classes, distinct fire
+type colors and a recorded-period-end status filter/legend now accompany the
+points. Fire-out dates distinguish out before the endpoint, out at/after it,
+unknown and contradictory dates; containment never substitutes for an out date.
+Selection preserves size, and hover/table/CSV/map-bounds summaries share status
+categories. Cache-only rebuild, R/JavaScript tests and browser status filtering
+passed without source requests. Historical cases remain discovery cohorts;
+carry-in fires and incomplete incident timelines need further assessment before
+claiming complete burning/activity coverage for a summary period.
+
+November 29 activity-selector refinement supersedes the discovery-only limit:
+the right panel now filters newly reported (discovery date), ongoing at the
+endpoint based on a later recorded out date, out during the period, unknown
+status and contradictory dates, with an All available reset. Categories can
+overlap; counts follow map bounds/other filters while selection filters the
+map, table and CSV. The local period selector recalculates these categories;
+standard Explorer controls remain unchanged pending integration. Known dated
+carry-ins add 61 May–August and 37 January incidents. Older missing-out-date
+records are counted as a coverage gap, not assumed ongoing. The incremental
+local expansion downloaded 95 KB in 14 requests; the expanded viewer is about
+1.50 MB. R and JavaScript tests cover carry-ins, unknown status and interval
+boundaries; browser review confirmed activity selection survives a period
+change and counts/table update. Physical-burning history remains unsupported.
+
+November 29 selection: the user chose wildfire events as the next development
+workstream, beginning with an AZ/NM source, date-coverage and workload assessment
+and a local pilot scope. Proposed interactions reuse a map, linked table and
+selected-incident details, with point locations when perimeters are missing.
+Assess reported incident acreage separately from mapped perimeter area and
+retain source observation/update times. Historical geometry availability
+determines how the pilot can follow Daily Explorer dates; a final or current
+perimeter must not be labeled as the shape on an earlier day. Production or
+daily-workflow integration is not selected yet.
+
+Agreed follow-up order: revisit smaller-watershed gauges after the wildfire
+work, then Historic Years links to the existing Explorer. These remain scoped
+follow-ups, not authorized network expansion or new archive builds. Broader
+performance work remains deferred; the wildfire pilot must still measure
+incremental requests, runtime, payload size and browser loading.
 
 **Raster plotting fixes are complete in production.** The user accepted local,
 staging and production review November 17 at
@@ -699,7 +1063,7 @@ those pages are next refreshed.
 | Raster plotting warnings | Confirmed in production November 17: sparse/singleton cell geometry corrected; freeze-free length and departure PNGs rebuilt from cached grids. Dense controls remain pixel-identical and numerical caches unchanged. Monitor subsequent daily rendering. | Complete; monitor |
 | Daily-update speed | Deferred November 22 until after more development items. Later profile consecutive new-date runs, cache-hit/miss behavior, PRISM references and station/staging/render/upload costs before changing products or cadence. | Deferred; moderate |
 | SNODAS source revisions | Define a bounded recheck policy for already processed archives, provenance changes, and affected reference/map invalidation. | Moderate |
-| Completed-year Daily Explorer | Next scoped increment: WY2025/WY2026 plus current WY2027; inventory caches and benchmark one month, with partitioned navigation and archive retention before expansion. See [backfill scope](#daily-explorer-backfill-scope). | Moderate-large; scope underway |
+| Completed-year Daily Explorer | WY2025/WY2026 and current navigation are published; full staging retention and production publication passed. Confirm next scheduled production retention before retiring transfer packages. Further expansion is not selected. See [backfill scope](#daily-explorer-backfill-scope). | Complete; scheduled retention check pending |
 | Station metadata and additional extremes | Scope station/component history and historical extremes comparisons. Calendar-date plot records and the station climatology section are now bounded increments in the [November 6 scope](#station-and-regional-climatology-agreed-november-6-2026); heat metrics are deferred until spring 2027. Any additional formal indices need explicit periods, thresholds, completeness, ties and baseline definitions. | Variable |
 | Station custom date periods | Complete in production, confirmed November 22 after the November 21 full workflow: 62 records/5,948 annual chunks, two tabs, linked historical tables and daily CSVs. Twelve chunks rebuilt and 5,936 reused; history preparation 16.153 s, zero extra observation requests. Automatic updates persist in the existing cron; source/rendered payload and page-date checks passed. Monitor subsequent scheduled reuse; physical-phone/network measurements remain separate. See station-history-daily.md. | Complete in production; monitor |
 | Interactive raster map page (requested November 8, 2026) | Confirmed live November 17, including the Snow extension: 43 current choices, seven daily views, 28 monthly choices, native-cell queries, linked controls and automatic cached publication. Monitor scheduled production refresh/monthly rollover; measure outstanding mobile/network performance. Freeze-date extensions remain separate pilots. | Core and Snow complete; monitor |
@@ -714,7 +1078,7 @@ those pages are next refreshed.
 | Long-term monthly PRISM maps | Monthly Climate rankings and SPI plus automatic revision-aware updates are live. January 1895–October 2026 inputs are verified. Stable monthly image exports and the 39-map Climate of the Region page are complete; external dashboard embedding remains unconfirmed. All 44 monthly-based Historic Years pages passed local review; staging testing is selected. | Core/reference pages live; archive replacement in staging preparation |
 | Local storm reports and watch/warning polygons | November 22: local report review accepted; staging trial prepared with PRISM/UTC timing, daily count/type strip, distinct rain/flood markers, pinned selection and coupled table. Guarded staging publication validates reports and versioned assets while preserving existing weather maps. See [staging guide](storm-reports-staging.md). Viewer staging review passed. Daily refresh and retries are implemented and locally tested; see [daily guide](storm-reports-daily.md). Production and warning polygons remain follow-ups. | Full staging daily run pending |
 | Historic-season station and Daily Explorer content | Decide which station summaries, extreme-event views and daily-map navigation belong in historic seasons; define retention, completeness and storage limits. | Longer-term; scope first |
-| Hydrological observations and gauge-condition maps | Assess gauge data access, station coverage and useful streamflow/stage condition metrics, with historical context and bounded update costs. | Longer-term; scope first |
+| Hydrological observations and gauge-condition maps | The 32-gauge Streamflow network, historical context, NOAA thresholds/impacts and automatic updates are confirmed in production November 29. Any smaller-watershed expansion requires a separate eligibility and incremental-workload assessment. | Complete; network expansion optional |
 | Hydroclimate home dashboard | Dashboard layout, map-matched summaries, linked condition cards and RONI/CPC context are live. Separately scope regional cumulative precipitation versus normal with cached calculations and a runtime benchmark. | Live layout; regional evolution chart moderate |
 
 ## New exploration: interactive raster map page
@@ -1363,6 +1727,107 @@ automatically regenerating every historic day in the normal daily workflow.
 
 ### Hydrological data and gauge conditions
 
+**Latest status — production complete November 29:** the user confirmed the
+combined Streamflow/flood release and automatic daily updates look good on
+production. Explorer section-jump navigation is included. The network remains
+32 gauges, with 29 NOAA matches, 22 threshold sites and 18 impact sites; no
+additional gauges were selected. The November 28 full staging run and source/
+rendered checks passed before promotion. All pilot-only, pending-integration
+and staging-pending descriptions below are historical development records,
+superseded by this completion status. The next scheduled production run is a
+monitoring check, not an unfinished promotion step. See
+[production guide](streamflow-production.md).
+
+November 28 combined-release preparation: the accepted 32-gauge flood context
+is now integrated locally into the standard Explorer's one collapsed Streamflow
+section and its daily workflow. The NOAA step uses one observed-status inventory
+and at most five rotating reference requests under a shared 30-second source
+budget. A live local run refreshed all 29 matched locations in one request and
+5.3 seconds; bounded reference/failure tests, versioned assets across 25 views,
+earlier-date suppression, archive unavailability and single-section browser
+checks passed. The verified NOAA seed is about 61 KB; existing VM USGS caches
+are reused. The full combined staging daily run and user review remain pending;
+production has not changed. See [combined staging guide](streamflow-flood-daily.md).
+
+November 28 flood-context pilot: local assessment of the reviewed 32-gauge USGS
+network found 29 exact NOAA NWPS matches, 22 locations with usable flood
+thresholds and 18 with impact descriptions. Initial reference download: 32
+requests, 412 KB and 14.18 seconds; offline replay: zero requests and 0.97 seconds.
+A separate one-request regional-status benchmark covered all 29 matched
+locations in 3.70 seconds (284 KB), supporting a later batched-status strategy
+with less frequent reference updates. The local viewer links gauge selection,
+dated NOAA stage/discharge snapshots, threshold tables and potential-impact
+descriptions to the existing daily USGS hydrographs. Stage and daily discharge
+stay on separate displays; forecast statuses do not enter observed comparisons.
+Missing/expired data, identity and unit guards are explicit. Local source,
+browser and narrow-screen checks passed; user review is next. No flood-context
+staging, production or daily integration has occurred. Accepted Streamflow and
+navigation changes remain staged for promotion later. See
+[assessment and local commands](streamflow-flood-context-pilot.md).
+
+November 27 staging preparation: Streamflow and the Explorer jump navigation now
+have a dedicated static staging-trial builder, guarded VM runner and verified
+public-cache transfer (542 files, about 1.6 MB compressed). The local packaged
+staging-path rehearsal passed for current conditions and archived pages. The VM
+trial benchmarks a real incremental refresh, validates versioned assets and
+both archive routes, and uploads only a separate review prefix. See the
+[laptop and VM commands](streamflow-staging.md). VM trial/review and automatic
+daily integration remain pending; production is unchanged.
+
+November 27 local Explorer integration: a separate connected-Explorer preview
+now includes a collapsed Streamflow section below the main map using the verified
+32-gauge, 90-day snapshot, with a "View streamflow" shortcut and collapsed gauge table.
+Shared date, single/7-/30-day controls and region filters recalculate dated gauge
+values and categories; 90 days remains Streamflow-only. Selected gauges persist
+across dates; linked inspection tables sit beside charts. Older dates are
+explicitly unavailable, partial cached windows are labeled and displayed-window
+CSVs exclude later observations. The local overlay reuses both archive releases
+without copying them, with zero source requests. Model/payload checks and browser
+interaction review passed. See [local commands and review scope](streamflow-explorer-local.md).
+Staging packaging, VM timing and automatic daily integration remain pending.
+
+November 27 expanded-network assessment: the local pilot now includes 32 strategic
+gauges (16 AZ/16 NM), separate from the original 12-gauge preview. All 32 returned
+usable observations; 30 meet historical-support checks. Santa Cruz at Tucson and
+Animas below Aztec remain observations-only because the selected primary series
+have fewer than 30 approved samples per calendar day. A real next-day incremental
+update took 18.9 seconds, 32 requests and 248,827 response-body bytes, reusing all
+metadata/statistics and refreshing only a 14-day revision window. Setup took 37.2
+seconds with existing 12-gauge caches; an offline replay took 10.1 seconds with
+zero requests. Checksum-verified state, full revision-window replacement and
+explicit retained-data labels on failed requests are implemented locally. Review
+the [expanded assessment and commands](streamflow-network-pilot.md) next; VM
+benchmarking, slower metadata/statistics refresh policy and daily integration
+remain pending. Production is unchanged.
+
+November 27: the user selected a bounded AZ/NM streamflow pilot. A local-only
+USGS API v1 assessment and viewer now use six gauges in each state with daily
+mean discharge, linked map/table selection, 30-/90-day hydrographs, compact
+daily inspection tables and CSVs. Full source inventories are restricted to
+stream sites: 156 AZ/143 NM gauges reported within seven days of the November 26
+cutoff (149/132 with numeric flow). These are source-snapshot counts, not a
+guarantee of active or complete statewide coverage. All 12 configured gauges
+built; verified cache reuse made zero requests. Current inputs comprise 38
+response pages/about 0.93 MiB; browser initial assets are about 180 KiB and all
+12 lazy-loaded hydrographs total about 147 KiB. R and JavaScript checks passed.
+Source dates, provisional flags, gaps, zeros and freshness are explicit; no
+historical-percentile or flood-category claims are made. See the
+[pilot assessment and local commands](streamflow-pilot.md). Local user review
+is next; no staging, production, browser USGS fetches or daily-runner change.
+
+November 27 historical-context extension: USGS approved day-of-year statistics
+were available for all 12 gauges, with 49–129 samples on the latest observation
+day. The local viewer adds historical medians, 25th–75th and optional 10th–90th
+bands, linked sample/threshold tables and daily percentile map categories.
+At least 30 approved values are required for a calendar day; unsupported leap
+days and other gaps are not substituted, and tied thresholds/zero flows are
+explicit. Reference-year bounds are not supplied by this Statistics API and
+are not inferred from metadata dates or labeled 1991–2020. Freshness remains
+separate; no flood classification or seven-day percentile claim is made.
+The extension downloaded 12 pages/about 1.29 MiB; verified-cache rebuilding
+made zero additional requests. Local review and interpretation of regulation,
+historical reference periods and a future refresh cadence remain next steps.
+
 Explore a regional map of gauging-station conditions with station details,
 time series and links to source records. First identify suitable providers,
 regional station coverage, archive access, update latency and usage constraints.
@@ -1840,6 +2305,11 @@ by the current-year updater and which completed-year releases it must retain.
    retention of both years. A [production adapter and promotion guide](daily-explorer-connected-production.md)
    now prepare the standard entry point and persistent daily cron integration.
    Its final site-only staging check and production promotion remain pending.
+   November 27 status supersedes those pending statements: combined staging
+   review and full daily-run retention passed, followed by successful production
+   publication (21m 55s) with both archive seals validated. Full-screen routing
+   is applied to the final hazard HTML before cache versioning/sealing. The
+   next scheduled production daily-run retention check remains outstanding.
 5. **Staging, then production.** Validate every dated asset reference, report
    and unique-event counts, noon/UTC alignment, means/overlay coverage, year
    transitions, direct links and subsequent daily-run retention. Review actual
@@ -1859,6 +2329,52 @@ refresh window require an explicit targeted rebuild. Completed years remain
 available across water-year rollover without silently dropping earlier dates.
 
 ### Cleanup after archive acceptance
+
+**November 27 checkpoint: pause map cleanup here.** Dry-run audits and verified
+recovery bundles are prepared; no audited original maps have been deleted.
+
+| Environment | Reviewed candidates | Original bytes (GiB) | Recovery verification |
+| --- | ---: | ---: | --- |
+| Laptop | 445 | 0.367 | PASS; originals rechecked |
+| VM staging | 1,248 | 1.030 | PASS; originals rechecked |
+| VM production | 1,395 | 1.152 | PASS; originals rechecked |
+
+All three audits reported zero scan issues. These are review candidates, not
+proof of no external consumers. Source maps account for the proposals; rendered
+maps were retained. Recovery storage on the same disk offsets the potential
+savings until those bundles are moved or deliberately retired.
+
+Verified VM recovery locations (relative to each respective project):
+
+- Staging: `data/diagnostics/map-cleanup-recovery/20261127T020236-10d3c640e85754/`.
+- Production: `data/diagnostics/map-cleanup-recovery/20261127T020537-10d4917b27f505/`.
+- Laptop: `data/diagnostics/map-cleanup-recovery/20261127T004322-3804194b4f70/`.
+
+The [audit](map-cleanup-audit.md) and [recovery tool](map-cleanup-recovery.md)
+passed laptop tests and were committed/exported for VM execution without
+changing the deployed checkouts. Recovery tests passed 21 assertions on the VM.
+The [fresh cleanup preflight](map-cleanup-preflight.md) is implemented and tested
+locally; the user's full laptop invocation was reported, but its final summary
+has not been supplied. No preflight promotion or deletion implementation is
+selected. It always reports deletion disabled and the production gate pending.
+
+**Transfer packages are a separate, simpler cleanup.** Completed historic
+monthly, station-history, regional-climate, interactive-monthly and original
+archive-pilot transfer packages on the laptop total about 2.03 GiB and can be
+retired after their already verified imports. Actual removal is not confirmed.
+The two `swc-daily-explorer-wy2025.tar.gz` / `swc-daily-explorer-wy2026.tar.gz`
+packages total another 4.22 GiB on the laptop, with matching copies previously
+listed in VM `/home/crimmins/incoming/`. A one-time noon Arizona-time reminder
+was scheduled November 27 to check today's production run before removing those
+two packages and their matching `.sha256` files. The reminder does not delete
+anything or certify run success. Keep them if either archive is not retained.
+
+Do not remove imported `daily-explorer-wy2025-release` / `wy2026-release`
+directories, published archives, raw/processed PRISM caches, viewer `.bin.gz`
+payloads or any cleanup `recovery.tar.gz`. For map removal, a future separately
+approved step must verify the production daily result, refresh references and
+checksums while holding the relevant lock, preserve recovery, and validate the
+result. Broad performance/storage redesign remains deferred.
 
 Agreed November 24: after the archive is validated in production, inventory
 unused files on the laptop and both VM checkouts, with a concrete keep/remove
@@ -1880,8 +2396,23 @@ promotion remains. The raster plotting fixes are also confirmed live November 17
 remains. Interactive Snow and automatic refresh are also confirmed complete;
 PR #1 merged November 18 and both VM readiness checks passed at the main baseline.
 The historical station viewer and automatic updates are confirmed complete in
-production November 22; no promotion remains. The recommended next increment
-is Daily Explorer backfill inventory and archive design. NWS hazard development,
+production November 22; no promotion remains. Initial Daily Explorer backfill,
+connected navigation and both archive-year production publication are now
+complete; the next scheduled production retention check remains outstanding.
+Pause map cleanup and broader performance work while selecting a new feature.
+November 29 update: Streamflow, flood context, Explorer jump navigation and
+automatic daily updates are confirmed complete on production. The previous
+recommendation to begin a Streamflow pilot is superseded.
+Recommended next development discussion (not yet selected): assess AZ/NM
+wildfire incident and perimeter data as the next complementary impact layer.
+Begin with source coverage, historical availability, timestamps, reuse terms,
+payload size and incremental-update workload before choosing an implementation.
+Do not portray a current perimeter as the perimeter on an earlier selected
+date. Air quality and smoke remain separate follow-ups. Alternatives are a
+bounded smaller-watershed gauge assessment or Historic Years links into the
+existing connected Explorer, which would reuse already-published archives.
+No new daily dependency or network expansion is authorized by this roadmap
+update. NWS hazard development,
 staging acceptance and November 23 production publication/checks are complete.
 The next scheduled cron run remains a monitoring check. Performance improvements
 were deferred November 22 until after more development. Keep the eventual
