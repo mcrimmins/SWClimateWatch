@@ -1,7 +1,7 @@
 # Wildfire daily integration — staging acceptance
 
-December 6, 2026 correctness follow-up (implemented locally; staging/production
-acceptance pending): the active WY2027 window needs 13 source queries, while the
+December 6, 2026 correctness follow-up (staging accepted; production acceptance
+pending): the active WY2027 window needs 13 source queries, while the
 old 12-attempt ceiling repeatedly deferred the final daily-perimeter query. Its
 cached response was valid but a day old; the scheduled run correctly reported
 PARTIAL. The daily ceiling and post-run checker now share a 16-request limit.
@@ -11,6 +11,17 @@ The 12-hour freshness rule, 20-second per-request timeout, immutable historical
 reuse, integrity checks and strict READY/zero-pending acceptance remain in place.
 This is a correctness repair, not a new performance project. Earlier rollout
 instructions below are historical; use the accepted current production settings.
+
+Full staging acceptance at `8669501` on December 6: normal daily publication
+exited 0; Wildfire READY through December 5 with 13 requests, zero pending retries
+and 41.83 seconds elapsed. Source/rendered wildfire and connected releases,
+expanded42/flood context, hazards/reports, station history, frame sizing and all
+four source/rendered WY2025/WY2026 markers passed. Production HEAD/configuration
+and permanent staging configuration were unchanged. Trial reports:
+`/home/crimmins/.local/state/swclimatewatch-staging/wildfire-budget-test-20261206T100323-2125020`.
+The optional weather warning is one missing CORe date queued for retry; it is
+separate from the accepted Wildfire repair. Production rollout and a subsequent
+scheduled-run verification remain pending.
 
 November 30, 2026. The user accepted the isolated staging wildfire trial. This
 increment adds wildfire to the standard connected Explorer and the normal daily

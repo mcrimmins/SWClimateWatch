@@ -327,3 +327,14 @@ Local mocked-source tests cover the 13-query workload over multiple days and the
 old retry queue. Staging and production acceptance for this repair are pending.
 No schedule or production setting was changed locally, and efficiency work stays
 closed.
+
+December 6 staging follow-up at `8669501`: full daily publication passed and
+exited 0. Wildfire READY through December 5 with 13 requests, zero pending
+retries, 41.83 seconds. Source/rendered checks, expanded42/flood context,
+hazards/reports, station histories, frame sizing and both archives passed;
+production HEAD/configuration and permanent staging settings stayed unchanged.
+The 1h 25m 51s cycle processed 30 changed PRISM dates and rebuilt maps, so it is
+not comparable to the earlier cached timing sample. One CORe weather date remains
+queued for normal retry (29/30 recent; 95/96 Explorer dates). No performance
+investigation is reopened. Production repair rollout and a successful subsequent
+scheduled verification remain required for final closeout.
