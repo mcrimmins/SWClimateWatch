@@ -1,6 +1,6 @@
 # Development roadmap
 
-Planning review: December 4, 2026. This is the consolidated backlog, not a
+Planning review: December 6, 2026. This is the consolidated backlog, not a
 commitment to enable every candidate product. No production settings change
 when this document is edited.
 
@@ -34,12 +34,26 @@ dated flood context, shared timeline populations and both retained archive years
 The runner checks production HEAD/configuration and permanent staging settings
 remain unchanged. This is staging acceptance, not production rollout evidence.
 
-Remaining release closeout: promote the tested maintenance changes through the
-normal controlled production procedure, then confirm a scheduled production run
-retains expanded42, both archive years, existing validation/success-marker
-behavior and source freshness/retry notices. Production promotion and that
-scheduled-run acceptance are **not yet confirmed**. Keep this as operational
-stability work; do not reopen the efficiency project or promise a runtime saving.
+December 6 scheduled production verification: the maintenance rollout's next
+run passed the publication/success-marker checks and source/rendered expanded42
+checks through December 5. Streamflow was READY: 42 requests in 11.65 seconds.
+NOAA flood context was READY: 35 matches, 26 threshold sites, 20 impact sites,
+seven requests and six reference refreshes in 3.25 seconds. Both archive years
+and 730 completed-year dates remained connected. Final acceptance stopped at
+the strict Wildfire check: PARTIAL, 12 requests and one pending daily-perimeter
+query, whose valid cached response was a day old. Subsequent step-3 checks did
+not run, so full release closeout remains **pending**.
+
+The read-only request audit confirmed 13 active-window queries: twelve fetched
+and one reused because of the 12-request cap. A local correctness repair raises
+the bounded allowance to 16, shares it with the checker, and lets retry mode
+refresh other stale inputs within spare capacity while reserving queued-query
+capacity. Regression coverage includes the old 12-request failure, recovery from
+an old queue, another next-day refresh, offline reuse, hard budget exhaustion and
+strict READY/date/zero-pending checks. This repair still needs staging acceptance
+and controlled production rollout, followed by scheduled-run verification.
+Keep this as operational stability work; do not reopen the efficiency project
+or promise a runtime saving.
 See [assessment closure](update-cycle-assessment.md#december-4-assessment-closed-stability-release-closeout)
 and [metadata repair](streamflow-metadata-repair.md).
 
@@ -534,7 +548,9 @@ that work ahead of discretionary features.
 | Complete — monitor | Daily Explorer local storm reports | Production refresh and report publication checks were confirmed alongside November 23 hazards: 897 reports across 84 report dates, with no stale or missing report dates. Counts, timing alignment, coupled table and Reports in view remain live. See [daily guide](storm-reports-daily.md). |
 | Complete — monitor | 42-gauge expansion and grey-box fixes | User accepted production December 1 at `ccb5034`: full daily publication 39m 31s, exit 0; 42 gauge requests in 10.07 s; NOAA 35 matches/26 threshold/20 impact sites in 6.36 s. Source/rendered rosters, timeline populations, six sizing assets and both archive years passed. Automatic expanded42 updates enabled. See [promotion evidence](streamflow42-production.md). |
 | Closed — no further optimization selected | Update-cycle efficiency assessment | December 4 user decision: the preliminary 5–10 minute potential saving does not justify additional caching/rendering/validation complexity. Measurements and cache provenance are recorded; full staging cycle passed with 899 spans and zero failures. Retain tested instrumentation, conditional fingerprints and the stale-metadata correctness repair. No total-runtime saving is claimed. Viewer/browser performance was not assessed and no new viewer work is selected. See [closure evidence](update-cycle-assessment.md#december-4-assessment-closed-stability-release-closeout). |
-| Pending — operational release closeout | Tested daily-run maintenance release | Staging accepted at `ae08e27`: all 42 gauges refreshed with one bounded metadata repair; full publication, station timing checks and archive checks passed. Production promotion and a subsequent successful scheduled production cycle still require confirmation. Preserve freshness/retry reporting, monthly readiness checks, success markers and exact source/rendered rosters; further runtime optimization is not part of this closeout. |
+| Pending — Wildfire correctness follow-up | Daily-run maintenance release closeout | December 6 production verification passed publication/success-marker and source/rendered 42-gauge/flood/archive checks, then stopped on Wildfire PARTIAL: 13 required active-window queries exceed the old 12-request cap. A local bounded 16-request fix and retry-capacity correction are prepared; staging, production rollout and a successful scheduled-run closeout remain pending. Keep strict freshness/READY checks and existing schedule; efficiency work remains closed. See [follow-up](wildfire-daily.md). |
+| Requested — future synopsis enhancement | Daily Explorer extremes and impacts in the synopsis | December 5 request: draw on the existing storm reports, NWS hazards, Streamflow/flood context and wildfire data to highlight notable extremes and documented impacts, with links to supporting Explorer dates/details. Reuse validated cached evidence, prioritize a few meaningful highlights, distinguish issued hazards and potential impacts from observed impacts, and preserve timing/coverage caveats. Scope and review locally before changing the production synopsis. See [agreed direction](#december-5-request-daily-explorer-extremes-and-impacts). |
+| Requested — future impact mapping | Monthly and seasonal impact summary maps | December 5 request: scope storm-report maps and complementary hazard, Streamflow/flood and wildfire summaries for useful monthly/seasonal periods, with rolling, water-year or event windows where appropriate. Begin with cached local storm-report examples, linked details and type summaries; review coverage, counting, labels and workload before integration. See [scope](#december-5-request-monthly-and-seasonal-impact-summary-maps). |
 | Complete — monitor | Historical Station Conditions and automatic updates | Production confirmed November 22 after the November 21 full daily run: two tabs, full-record custom dates, linked chart tables and daily CSVs for 62 stations/5,948 annual chunks. Twelve chunks rebuilt and 5,936 reused in 16.153 s preparation, with no extra observation requests. Source/rendered data and page-date checks passed. See [release guide](station-history-daily.md). |
 | Complete — monitor | Interactive Snow viewer and automatic updates | User confirmed corrected staging and production November 17, including ordering fix `bf159b6`. Four Snow metrics follow the verified Current Snow release, preserve native cells/masks and transparent zero SWE, and refresh automatically in daily/site-only publication. Source/rendered checks passed for November 17 with seven-day change available; 54 current and 352 historic maps passed. Confirm the next scheduled run separately. See [release evidence and workflow](interactive-map-snow-daily.md). |
 | Complete — monitor | Raster plotting geometry fixes | User confirmed staging and production November 17 at `d00e5b9794a22cbf4c69222a913f31bccf00a2fe`. Native-size tiles protect sparse/singleton axes; dense maps retain the fast path. The two freeze-free products were rebuilt from cached grids. Local 63-field audit, seven-pair comparison and geometry/current/freeze/snow regression checks passed. No statistical-cache migration. See [findings and rebuild guide](raster-plot-geometry.md). |
@@ -1841,6 +1857,48 @@ treating unsupported comparisons as normal conditions. Benchmark a small
 station network, incremental refreshes and cached/lazy-loaded browser payloads
 before integrating it into the daily publisher or historic-season pages.
 
+### December 5 request: monthly and seasonal impact summary maps
+
+Develop maps that summarize the Daily Explorer's event and impact sources over
+useful longer periods. Start by scoping completed calendar months and the site's
+established seasonal windows; consider rolling 7-/30-day, water-year-to-date and
+named-event periods where they answer a useful question. Final periods and map
+products remain to be selected after a local pilot, rather than generating every
+possible source/period combination.
+
+Candidate first products include:
+
+- **Storm reports:** period-wide report locations with type filters, linked
+  report details/table and counts by type. Explore readable clustering or
+  regional count summaries and reported rainfall, hail and wind maxima with
+  compatible units/accumulation periods. Reporting density is not a measure of
+  event severity or a complete inventory of impacts; distinguish reports from
+  unique storms and deduplicate source revisions.
+- **NWS hazards:** unique issued events, affected areas and/or duration by type
+  as complementary context. Avoid counting polygon revisions as independent
+  events or presenting warning coverage as observed impacts.
+- **Streamflow/flood context:** gauge-level summaries of supported high/low-flow
+  days, unusual periods and available dated threshold exceedances. Preserve
+  eligible-day coverage and distinguish daily-mean discharge from instantaneous
+  peaks and stage thresholds.
+- **Wildfires:** fires newly reported during the period, recorded status and
+  reported incident sizes, with wildfire/prescribed-fire distinctions. Latest
+  incident acreage/footprints must not be labeled area burned during a month or
+  season without suitable time-specific evidence.
+
+Begin with a cached local storm-report summary map for a representative active
+month and season, plus a quiet-period/partial-coverage example. Review readability,
+period definitions, type counts, impact wording and workload before expanding
+to other sources. Reuse existing validated data; retain source-specific reporting
+windows, coverage and revision status. Cache completed-period products and update
+them when relevant inputs change, keeping added daily work bounded.
+
+Consider links from Monthly Climate, Historic Years, the Daily Explorer and the
+enhanced synopsis after layout review. This request adds future scoping work;
+it does not change current maps, daily processing or publication. It complements
+the [synopsis enhancement](#december-5-request-daily-explorer-extremes-and-impacts)
+and does not reopen the broader named-event reconstruction deferred below.
+
 ### Event summaries connecting weather, precipitation and impacts
 
 **Status: deferred by user request, October 27, 2026.** Preserve these ideas for
@@ -1998,6 +2056,47 @@ follow-up are confirmed live. Earlier local-pilot and first-task descriptions
 below are development history, not instructions to restart implementation.
 The current scope includes supported seasonal snow context and direct dated
 evidence for quantitative selected bullets. AI synthesis remains deferred.
+
+### December 5 request: Daily Explorer extremes and impacts
+
+Enhance the synopsis by drawing on the newer Daily Explorer sources, connecting
+notable weather/climate extremes with documented impacts and directing readers
+to the supporting maps, reports, gauges and incidents. This is a requested future
+development item; no synopsis implementation, new source requests, publication
+or daily-workflow dependency is enabled by this roadmap update.
+
+Candidate evidence to scope:
+
+- **Local storm reports:** notable reported rainfall, hail and wind magnitudes,
+  flash flooding and other explicitly documented impacts. Attribute reports and
+  distinguish report counts from unique storms or affected locations.
+- **NWS watches, warnings and advisories:** significant issued hazards that
+  provide context for observed conditions. An issued hazard is not evidence
+  that an impact occurred; describe any impact text as potential/forecast unless
+  the source explicitly documents an observation.
+- **Streamflow and flood context:** supported unusually high or low flow,
+  calendar-day historical categories and dated NOAA threshold information.
+  Identify the observation period, eligible-gauge coverage and any relevant
+  regulation/diversion context. Do not compare daily-mean discharge with stage
+  thresholds or equate a threshold exceedance with documented flood damage.
+- **Wildfire events:** newly reported fires, recorded ongoing/out status and
+  notable reported incident sizes, distinguishing wildfire and prescribed fire.
+  Latest archived acreage/footprints are not daily burned area or verified
+  growth within the synopsis window.
+
+Reuse the already validated daily releases and existing seven-day/recent-period
+synopsis anchors. Preserve source-specific UTC/precipitation reporting windows,
+data-through dates, missing/partial coverage and revision status. Select a small
+number of salient, geographically useful highlights rather than repeat every
+Explorer count; quiet periods need no forced impact narrative. Link each claim
+to supported Explorer dates/details or the issuing source without inventing
+unsupported deep-link controls or inferring causation from co-occurrence.
+
+Start with a local evidence/template pilot using cached examples from active and
+quiet periods. Review wording, salience, source attribution, date alignment and
+incremental workload before staging or production integration. The existing
+template remains the baseline and AI remains deferred. This enhancement does
+not reopen the closed update-cycle efficiency assessment.
 
 **Active decision, November 5:** move forward with the template synopsis.
 AI interpretation and an unlisted daily AI review page are deferred. The optional

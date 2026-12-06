@@ -1,0 +1,7 @@
+R/wildfire-daily.R
+scripts/check-wildfire-daily.R
+tests/testthat/test-wildfire-daily.R
+scripts/wildfire-request-budget-files.txt
+docs/wildfire-daily.md
+docs/development-roadmap.md
+docs/update-cycle-assessment.md

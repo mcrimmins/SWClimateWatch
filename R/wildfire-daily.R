@@ -14,20 +14,35 @@ wildfire_daily_dates <- function(directory="site/daily-explorer"){
  }
  sort(unique(dates))
 }
-wildfire_daily_context <- function(download,active,pending=character(),now=Sys.time(),max_requests=12L){
+wildfire_daily_request_limit <- function() 16L
+wildfire_daily_context <- function(download,active,pending=character(),now=Sys.time(),max_requests=wildfire_daily_request_limit()){
+ if(length(max_requests)!=1L||!is.numeric(max_requests)||!is.finite(max_requests)||max_requests!=floor(max_requests)||max_requests<1L||max_requests>wildfire_daily_request_limit())stop("Wildfire daily request budget must be an integer from 1-",wildfire_daily_request_limit(),".")
  ctx<-wildfire_context(download,FALSE);ctx$max_requests<-as.integer(max_requests);ctx$timeout<-20;ctx$pending<-pending;ctx$retry_start<-pending
- if(!is.finite(max_requests)||max_requests<1L||max_requests>12L)stop("Wildfire daily request budget must be 1-12.")
  ctx$policy<-function(key,valid,meta){
   if(!download)return(valid)
   if(!valid)return(FALSE)
   if(!identical(ctx$case_id,active))return(TRUE)
   fetched<-as.POSIXct(meta$fetched_utc,format="%Y-%m-%dT%H:%M:%SZ",tz="UTC")
   fresh<-length(fetched)==1L&&!is.na(fetched)&&fetched<=now&&as.numeric(difftime(now,fetched,units="hours"))<12
-  if(length(ctx$retry_start)&&!key%in%ctx$retry_start){if(!fresh)ctx$pending<-union(ctx$pending,key);return(TRUE)}
+  if(length(ctx$retry_start)&&!key%in%ctx$retry_start&&!fresh){
+   # Reserve room for queued queries that occur later in the traversal, but use
+   # spare capacity for stale inputs too. Deferring every other stale input can
+   # otherwise alternate retry queues forever on once-daily runs.
+   reserved<-length(setdiff(ctx$retry_start,ctx$seen))
+   if(ctx$requests+reserved>=ctx$max_requests){ctx$pending<-union(ctx$pending,key);return(TRUE)}
+  }
   if(key%in%ctx$retry_start)return(FALSE)
   fresh
  }
  ctx
+}
+validate_wildfire_daily_status <- function(s,run_date){
+ required<-c("status","mode","run_date","requests","retry_pending")
+ if(!is.data.frame(s)||nrow(s)!=1L||!all(required%in%names(s))||
+    !isTRUE(s$status=="READY")||!isTRUE(s$mode=="live")||!isTRUE(s$run_date==as.character(run_date))||
+    !is.numeric(s$requests)||!is.finite(s$requests)||s$requests<0||s$requests!=floor(s$requests)||s$requests>wildfire_daily_request_limit()||
+    !isTRUE(s$retry_pending==0L))stop("A completed READY wildfire refresh for this run date within the ",wildfire_daily_request_limit(),"-request budget is required.")
+ invisible(TRUE)
 }
 update_wildfire_daily <- function(today=Sys.Date(),download=TRUE,root=wildfire_daily_root(),dates=NULL,prepare=NULL){
  if(!wildfire_daily_enabled())return(list(status="DISABLED"))

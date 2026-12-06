@@ -5,7 +5,7 @@ run_date<-if(length(args))as.Date(args[[1]])else Sys.Date()
 wildfire_daily_guard()
 s<-read.csv(file.path(wildfire_daily_root(),"workflow-status.csv"),stringsAsFactors=FALSE)
 print(s,row.names=FALSE)
-if(nrow(s)!=1L||s$status!="READY"||s$mode!="live"||s$run_date!=as.character(run_date)||s$requests>12L||s$retry_pending!=0L)stop("A completed READY wildfire refresh for this run date within the 12-request budget is required.")
+validate_wildfire_daily_status(s,run_date)
 for(directory in c("site/daily-explorer","site/_site/daily-explorer")){
  source("R/daily-explorer-connected-staging.R",local=TRUE)
  validate_connected_static(directory);w<-validate_wildfire_connected(directory)

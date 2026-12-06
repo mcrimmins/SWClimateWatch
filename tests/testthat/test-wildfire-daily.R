@@ -6,9 +6,12 @@ testthat::test_that("daily cache policy preserves history and refreshes only eli
  testthat::expect_true(ctx$policy("old",TRUE,old));testthat::expect_false(ctx$policy("missing",FALSE,NULL))
  ctx$case_id<-"wy2027";testthat::expect_false(ctx$policy("active",TRUE,old));testthat::expect_false(ctx$policy("future",TRUE,list(fetched_utc="2099-01-01T00:00:00Z")));testthat::expect_true(ctx$policy("fresh",TRUE,list(fetched_utc="2026-11-30T13:00:00Z")))
  retry<-wildfire_daily_context(TRUE,"wy2027",pending="retry",now=now);retry$case_id<-"wy2027"
- testthat::expect_false(retry$policy("retry",TRUE,old));testthat::expect_true(retry$policy("other",TRUE,old))
- testthat::expect_error(wildfire_daily_context(TRUE,"wy2027",max_requests=13L),"1-12")
- testthat::expect_equal(ctx$max_requests,12L)
+ testthat::expect_false(retry$policy("retry",TRUE,old));testthat::expect_false(retry$policy("other",TRUE,old))
+ retry$requests<-15L;testthat::expect_true(retry$policy("reserved",TRUE,old))
+ testthat::expect_true("reserved"%in%retry$pending)
+ testthat::expect_error(wildfire_daily_context(TRUE,"wy2027",max_requests=17L),"1-16")
+ testthat::expect_error(wildfire_daily_context(TRUE,"wy2027",max_requests=13.5),"integer")
+ testthat::expect_equal(ctx$max_requests,16L)
 })
 testthat::test_that("disabled or misconfigured wildfire cannot start an operational refresh",{
  withr::local_envvar(c(SWC_WILDFIRE="false"));testthat::expect_identical(update_wildfire_daily(),list(status="DISABLED"))
@@ -59,16 +62,73 @@ testthat::test_that("verified bootstrap promotes atomically and standard pages i
 })
 testthat::test_that("exhausted budget retains valid zero counts and queues missing inputs without a request",{
  root<-tempfile("wildfire-budget-test-");dir.create(root);withr::defer(unlink(root,recursive=TRUE));withr::local_dir(root)
- ctx<-wildfire_daily_context(TRUE,"wy2027");ctx$case_id<-"wy2027";ctx$requests<-12L
+ ctx<-wildfire_daily_context(TRUE,"wy2027");ctx$case_id<-"wy2027";ctx$requests<-16L
  req<-httr2::req_url_query(httr2::request("https://example.invalid/query"),f="json",where="fixture")
  key<-digest::digest(req$url,algo="sha256",serialize=FALSE);dir.create("data/raw/wildfire-pilot",recursive=TRUE)
  path<-paste0("data/raw/wildfire-pilot/",key,".json");writeLines('{"count":0}',path)
  saveRDS(list(url=req$url,sha256=wildfire_hash(path),fetched_utc="2025-01-01T00:00:00Z"),paste0(path,".rds"))
  x<-wildfire_get("https://example.invalid/query",list(where="fixture"),ctx)
- testthat::expect_identical(x$count,0L);testthat::expect_equal(ctx$requests,12L);testthat::expect_true(key%in%ctx$pending)
+ testthat::expect_identical(x$count,0L);testthat::expect_equal(ctx$requests,16L);testthat::expect_true(key%in%ctx$pending)
  testthat::expect_error(wildfire_get("https://example.invalid/query",list(where="missing"),ctx),"budget")
- testthat::expect_length(ctx$pending,2L);testthat::expect_equal(ctx$requests,12L)
+ testthat::expect_length(ctx$pending,2L);testthat::expect_equal(ctx$requests,16L)
 })
+testthat::test_that("thirteen stale queries refresh together across daily boundaries and an old retry queue",{
+ root<-tempfile("wildfire-13-query-test-");dir.create(root);withr::defer(unlink(root,recursive=TRUE));withr::local_dir(root)
+ now<-as.POSIXct("2026-12-06T15:15:00Z",format="%Y-%m-%dT%H:%M:%SZ",tz="UTC")
+ original_utc<-wildfire_utc
+ assign("wildfire_utc",function(x=now)original_utc(x),envir=.GlobalEnv)
+ withr::defer(assign("wildfire_utc",original_utc,envir=.GlobalEnv))
+ calls<-character()
+ testthat::local_mocked_bindings(req_perform=function(req,...){
+  calls<<-c(calls,req$url)
+  httr2::response(url=req$url,body=charToRaw('{"count":0}'))
+ },.package="httr2")
+ url<-"https://example.invalid/query"
+ dir.create("data/raw/wildfire-pilot",recursive=TRUE)
+ seed<-function(i){
+  params<-list(where=paste0("fixture-",i));req<-httr2::req_url_query(httr2::request(url),f="json",where=params$where)
+  key<-digest::digest(req$url,algo="sha256",serialize=FALSE)
+  path<-file.path("data/raw/wildfire-pilot",paste0(key,".json"))
+  writeLines('{"count":0}',path)
+  saveRDS(list(url=req$url,sha256=wildfire_hash(path),fetched_utc=original_utc(now-86400)),paste0(path,".rds"))
+  key
+ }
+ keys<-vapply(1:13,seed,character(1))
+ traverse<-function(ctx){ctx$case_id<-"wy2027";for(i in 1:13)wildfire_get(url,list(where=paste0("fixture-",i)),ctx)}
+ old<-wildfire_daily_context(TRUE,"wy2027",now=now,max_requests=12L)
+ traverse(old)
+ testthat::expect_equal(old$requests,12L);testthat::expect_identical(old$pending,keys[13])
+ # All inputs are stale again on the following scheduled day, including the
+ # twelve inputs that were successfully fetched during the partial run.
+ now<-now+86400;calls<-character()
+ fixed<-wildfire_daily_context(TRUE,"wy2027",pending=old$pending,now=now)
+ traverse(fixed)
+ testthat::expect_equal(fixed$requests,13L);testthat::expect_length(calls,13L)
+ testthat::expect_length(fixed$pending,0L)
+ testthat::expect_identical(fixed$seen,keys)
+ # Another ordinary next-day run also completes: this is not a warm-cache-only fix.
+ now<-now+86400;calls<-character()
+ next_day<-wildfire_daily_context(TRUE,"wy2027",now=now);traverse(next_day)
+ testthat::expect_equal(next_day$requests,13L);testthat::expect_length(next_day$pending,0L)
+ # Same-day valid cache reuse and historical windows do not spend new requests.
+ calls<-character();warm<-wildfire_daily_context(TRUE,"wy2027",now=now);traverse(warm)
+ testthat::expect_equal(warm$requests,0L);testthat::expect_length(calls,0L)
+ offline<-wildfire_daily_context(FALSE,"wy2027",now=now+86400);traverse(offline)
+ testthat::expect_equal(offline$requests,0L);testthat::expect_length(calls,0L)
+})
+
+testthat::test_that("daily acceptance uses the same bounded allowance and retains strict freshness gates",{
+ row<-data.frame(status="READY",mode="live",run_date="2026-12-06",requests=13L,retry_pending=0L)
+ testthat::expect_true(validate_wildfire_daily_status(row,"2026-12-06"))
+ row$requests<-16L;testthat::expect_true(validate_wildfire_daily_status(row,"2026-12-06"))
+ row$requests<-17L;testthat::expect_error(validate_wildfire_daily_status(row,"2026-12-06"),"16-request")
+ row$requests<-13L;row$status<-"PARTIAL";testthat::expect_error(validate_wildfire_daily_status(row,"2026-12-06"),"READY")
+ row$status<-"READY";row$retry_pending<-1L;testthat::expect_error(validate_wildfire_daily_status(row,"2026-12-06"),"READY")
+ row$retry_pending<-0L;row$mode<-"cache";testthat::expect_error(validate_wildfire_daily_status(row,"2026-12-06"),"READY")
+ row$mode<-"live";testthat::expect_error(validate_wildfire_daily_status(row,"2026-12-07"),"READY")
+ row$requests<-NA_real_;testthat::expect_error(validate_wildfire_daily_status(row,"2026-12-06"),"READY")
+})
+
 testthat::test_that("a fresh checker process loads all connected navigation helpers",{
  checker<-parse("scripts/check-wildfire-daily.R")
  script<-tempfile(fileext=".R");withr::defer(unlink(script))

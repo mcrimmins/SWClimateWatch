@@ -1,5 +1,17 @@
 # Wildfire daily integration — staging acceptance
 
+December 6, 2026 correctness follow-up (implemented locally; staging/production
+acceptance pending): the active WY2027 window needs 13 source queries, while the
+old 12-attempt ceiling repeatedly deferred the final daily-perimeter query. Its
+cached response was valid but a day old; the scheduled run correctly reported
+PARTIAL. The daily ceiling and post-run checker now share a 16-request limit.
+Retry mode reserves room for queued requests while also refreshing other stale
+inputs when capacity is available, preventing alternating daily retry queues.
+The 12-hour freshness rule, 20-second per-request timeout, immutable historical
+reuse, integrity checks and strict READY/zero-pending acceptance remain in place.
+This is a correctness repair, not a new performance project. Earlier rollout
+instructions below are historical; use the accepted current production settings.
+
 November 30, 2026. The user accepted the isolated staging wildfire trial. This
 increment adds wildfire to the standard connected Explorer and the normal daily
 workflow. Production promotion is not part of this test.
@@ -11,9 +23,11 @@ workflow. Production promotion is not part of this test.
 - Update runs after the Explorer/event/Streamflow updates, before publication.
 - Historical source caches are reused. Current-water-year inputs refresh when
   at least 12 hours old; required missing inputs download even during retry mode.
-- At most 12 HTTP attempts per run, with a 20-second request timeout. Successful
+- At most 16 HTTP attempts per run, with a 20-second request timeout. Successful
   raw pages survive errors. Pending inputs take priority on subsequent runs;
   obsolete date-specific request keys are dropped from the queue.
+  Spare retry capacity also refreshes other stale active-window inputs; queued
+  queries later in the traversal retain reserved capacity.
 - Candidates must pass the source validator and match requested year/date windows
   before promotion. An incomplete refresh keeps the verified snapshot with its
   cutoff and an explicit notice. Missing timeline coverage stays unavailable.
@@ -118,7 +132,7 @@ product headings, jump links and wildfire activity/type/size filters. Summary
 windows still end on the selected date; display grids center on it.
 
 Acceptance requires a completed `READY`, `mode=live` refresh within the
-12-request budget, zero pending retries, source/rendered validation and visual
+16-request budget, zero pending retries, source/rendered validation and visual
 approval. A `PARTIAL` run is safe to inspect but needs investigation/retry
 before promotion. To verify a completed run after midnight, supply its explicit
 Phoenix run date; doing so does not fetch data or claim a new refresh:

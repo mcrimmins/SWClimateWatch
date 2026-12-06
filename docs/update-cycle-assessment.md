@@ -305,3 +305,25 @@ Existing CORe retries, month-rollover readiness/reconciliation and warning
 attribution remain ordinary operational follow-ups. Keep the agreed 14-day
 storm-report refresh; broader late-report polling stays low priority. These
 follow-ups do not reopen the efficiency assessment or require new cache policy.
+
+### December 6 production verification: Wildfire budget mismatch
+
+The scheduled production run passed publication/success-marker and expanded42
+Streamflow/flood/source-rendered checks through December 5. The strict Wildfire
+check then stopped acceptance: 12 requests, one retry pending, no source error.
+A read-only audit found exactly 13 active WY2027 queries. The final daily-fire
+perimeter feature query retained its verified December 5 response while the other
+twelve queries were refreshed December 6. Final closeout remains pending; checks
+after the Wildfire validator in step 3 were not reached.
+
+This is a correctness issue rather than an efficiency opportunity. A local repair
+shares a bounded 16-request allowance between the updater and acceptance checker.
+Retry mode reserves capacity for queued queries and uses spare capacity for
+other stale inputs, so an old queue does not cause alternating stale subsets on
+successive daily runs. The original 12-hour freshness rule and 20-second request
+timeout remain. The hard cap, verified-cache fallback, missing-data distinction,
+historical reuse and strict READY/date/zero-pending acceptance remain enforced.
+Local mocked-source tests cover the 13-query workload over multiple days and the
+old retry queue. Staging and production acceptance for this repair are pending.
+No schedule or production setting was changed locally, and efficiency work stays
+closed.
