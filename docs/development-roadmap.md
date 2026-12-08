@@ -1,6 +1,6 @@
 # Development roadmap
 
-Planning review: December 6, 2026. This is the consolidated backlog, not a
+Planning review: December 7, 2026. This is the consolidated backlog, not a
 commitment to enable every candidate product. No production settings change
 when this document is edited.
 
@@ -13,6 +13,31 @@ Monthly PRISM development is underway in a separate conversation; do not modify
 its implementation files as part of roadmap planning.
 
 ## Operational baseline
+
+December 7 final maintenance closeout: the next scheduled production run
+`20261207T150002Z-2223656` completed **PUBLISHED** in **57m 25s** (3,445.117
+seconds), with no recorded workflow error. The success marker advanced and the
+accepted commit/configuration remained unchanged. Wildfire completed the full
+active-window refresh through December 6: **13 requests, zero pending retries,
+44.67 seconds**. This verifies ordinary next-day behavior under the bounded
+16-request policy, beyond the December 6 same-day recovery.
+
+All final checks passed: Streamflow READY with **42 gauges/42 requests in
+11.27 seconds**; NOAA flood context READY with **35 matches, 26 threshold sites,
+20 impact sites**, seven requests/six reference refreshes in 4.58 seconds;
+source/rendered Wildfire, shared timeline populations and flood snapshots;
+NWS hazards (2,155 events, no stale/deferred/pending windows); storm reports
+(98/98 available dates, 1,081 reports, no missing/stale dates); all **62 station
+histories/5,948 annual chunks** and December 6 page dates; all six sizing assets;
+and all four source/rendered WY2025/WY2026 archive markers (**730 dates**).
+
+The daily-run maintenance release and stability closeout are **complete**. The
+efficiency assessment remains closed by user decision; no further runtime
+optimization or special acceptance run is selected. Continue ordinary source
+freshness/retry and monthly-cycle monitoring. The earlier optional CORe weather
+retry remains a routine monitoring item; this verification output does not
+establish its latest weather coverage. Earlier dated pending checkpoints below
+are development history and are superseded by this acceptance.
 
 December 4 decision: close the update-cycle efficiency assessment and stop
 additional runtime optimization. The user judged the preliminary 5–10 minute
@@ -42,7 +67,8 @@ seven requests and six reference refreshes in 3.25 seconds. Both archive years
 and 730 completed-year dates remained connected. Final acceptance stopped at
 the strict Wildfire check: PARTIAL, 12 requests and one pending daily-perimeter
 query, whose valid cached response was a day old. Subsequent step-3 checks did
-not run, so full release closeout remains **pending**.
+not run, so release closeout was pending at that checkpoint. The December 7
+scheduled-run verification above subsequently completed it.
 
 The read-only request audit confirmed 13 active-window queries: twelve fetched
 and one reused because of the 12-request cap. A local correctness repair raises
@@ -59,7 +85,16 @@ HEAD/configuration and permanent staging settings were unchanged. The 1h 25m 51s
 cycle included 30 changed/processed PRISM dates and rebuilt maps; it is not a
 cached-run comparison. One CORe weather date remains explicitly queued for retry
 (29/30 recent and 95/96 Explorer dates), with zero wind overlays withheld.
-Controlled production rollout and scheduled-run verification remain pending.
+Controlled production rollout passed December 6 at `2e684fd`: the Wildfire-only
+refresh completed READY through December 5 with one deferred query fetched,
+zero pending retries and 40.61 seconds elapsed. Site-only publication completed
+in 22m 05s with 54/54 current and 352/352 historic map checks. Source/rendered
+Wildfire, expanded42/flood, hazards/reports, all station histories, sizing assets,
+all four archive markers and the unchanged production configuration passed.
+The existing schedule was not changed. The required next scheduled daily-run
+verification passed December 7; acceptance does not rely on same-day cache
+reuse. Promotion checkpoint:
+`/home/crimmins/.local/state/swclimatewatch/wildfire-budget-production-20261206T132117-2125020`.
 Keep this as operational stability work; do not reopen the efficiency project
 or promise a runtime saving.
 See [assessment closure](update-cycle-assessment.md#december-4-assessment-closed-stability-release-closeout)
@@ -549,14 +584,14 @@ that work ahead of discretionary features.
 | P0 — ongoing operations | Monitor the confirmed production release | Historical Station Conditions and automatic refresh are confirmed complete in production November 22, following the successful November 21 workflow and full payload checks. Check the next scheduled history/Snow refresh and reuse; monitor plotting warnings, weather freshness/retries and the December monthly cycle. GA4 Realtime collection still needs confirmation. |
 | Complete — monitor | Streamflow, flood context and automatic daily updates | User confirmed production November 29: 32 gauges, linked hydrographs and historical categories, 29 NOAA matches, 22 threshold sites and 18 impact sites; one collapsed section, Explorer jump navigation and bounded daily refresh. Staging live NOAA refresh used one request in 2.93 s. Monitor the next scheduled production run separately. See [production guide](streamflow-production.md). |
 | Complete — monitor | NWS hazards and automatic daily updates | Production confirmed November 23 at `9d3a191`: 2,073 events, no stale/deferred/pending windows, source/rendered checks passed. Daily refresh used two requests in 85.264 s; full publication took 29m 46s and exited 0. Monitor the next scheduled cron run. See [daily guide](nws-hazards-daily.md). |
-| Complete — scheduled retention check pending | Daily Explorer backfill | WY2025 and WY2026 (730 completed-year dates) plus current conditions are connected and published. Full staging daily retention and production publication passed; confirm the next scheduled production run retains both years. Additional years are not selected. See [scope below](#daily-explorer-backfill-scope). |
+| Complete — scheduled retention verified | Daily Explorer backfill | WY2025 and WY2026 (730 completed-year dates) plus current conditions are connected and published. December 7 scheduled production verification passed all four source/rendered archive marker checks and connected navigation checks. Additional years are not selected. See [scope below](#daily-explorer-backfill-scope). |
 | Paused — no map deletion | Storage cleanup | Laptop and both VM audits and verified recovery bundles are complete. Fresh-reference/checksum preflight is implemented and tested locally, with deletion disabled and the production-run gate unverified. Review completed transfer packages after today's run; resume map cleanup separately if useful. |
 | Complete — monitor | Merge into main and align laptop/VM checkouts | PR #1 merged November 18 at `e1deb036`; laptop `main` and both pinned VM checkouts match. Reviewed source passed 3,878 R assertions and 18 JavaScript suites; both VM readiness checks exited 0. No new publication occurred. Confirm the next scheduled production run separately. |
 | Status reconciliation — no new build selected | Historic Years release records | Older entries still describe archive staging as pending after the later promotion work. Reconcile the VM release bundles, rendered year coverage and release notes against the WY1896-WY2025 target before assigning new archive development; do not repeat accepted map builds solely to fix stale roadmap wording. See [release guide](historic-monthly-backfill-staging.md). |
 | Complete — monitor | Daily Explorer local storm reports | Production refresh and report publication checks were confirmed alongside November 23 hazards: 897 reports across 84 report dates, with no stale or missing report dates. Counts, timing alignment, coupled table and Reports in view remain live. See [daily guide](storm-reports-daily.md). |
 | Complete — monitor | 42-gauge expansion and grey-box fixes | User accepted production December 1 at `ccb5034`: full daily publication 39m 31s, exit 0; 42 gauge requests in 10.07 s; NOAA 35 matches/26 threshold/20 impact sites in 6.36 s. Source/rendered rosters, timeline populations, six sizing assets and both archive years passed. Automatic expanded42 updates enabled. See [promotion evidence](streamflow42-production.md). |
 | Closed — no further optimization selected | Update-cycle efficiency assessment | December 4 user decision: the preliminary 5–10 minute potential saving does not justify additional caching/rendering/validation complexity. Measurements and cache provenance are recorded; full staging cycle passed with 899 spans and zero failures. Retain tested instrumentation, conditional fingerprints and the stale-metadata correctness repair. No total-runtime saving is claimed. Viewer/browser performance was not assessed and no new viewer work is selected. See [closure evidence](update-cycle-assessment.md#december-4-assessment-closed-stability-release-closeout). |
-| Staging passed — production follow-up pending | Daily-run maintenance release closeout | December 6 full staging trial at `8669501` passed: Wildfire READY, 13 requests, zero retries pending, 41.83 s; expanded42/flood, source/rendered data, station histories, layout and both archives verified. Production HEAD/configuration stayed unchanged. The bounded 16-request fix resolves the confirmed 13-query workload; production rollout and a successful scheduled-run closeout remain pending. One optional CORe date remains queued normally. Efficiency work stays closed. See [follow-up](wildfire-daily.md). |
+| Complete — scheduled production verified | Daily-run maintenance release closeout | December 7 scheduled run `20261207T150002Z-2223656` PUBLISHED in 57m 25s, no workflow error; success marker advanced and accepted commit/configuration unchanged. Wildfire READY with 13 requests, zero retries pending, 44.67 s; all 42 gauges, dated flood context, hazards/reports, 62 station histories, sizing assets, timeline counts and both archives passed. Maintenance acceptance is complete; efficiency work stays closed. See [release evidence](wildfire-daily.md). |
 | Requested — future synopsis enhancement | Daily Explorer extremes and impacts in the synopsis | December 5 request: draw on the existing storm reports, NWS hazards, Streamflow/flood context and wildfire data to highlight notable extremes and documented impacts, with links to supporting Explorer dates/details. Reuse validated cached evidence, prioritize a few meaningful highlights, distinguish issued hazards and potential impacts from observed impacts, and preserve timing/coverage caveats. Scope and review locally before changing the production synopsis. See [agreed direction](#december-5-request-daily-explorer-extremes-and-impacts). |
 | Requested — future impact mapping | Monthly and seasonal impact summary maps | December 5 request: scope storm-report maps and complementary hazard, Streamflow/flood and wildfire summaries for useful monthly/seasonal periods, with rolling, water-year or event windows where appropriate. Begin with cached local storm-report examples, linked details and type summaries; review coverage, counting, labels and workload before integration. See [scope](#december-5-request-monthly-and-seasonal-impact-summary-maps). |
 | Complete — monitor | Historical Station Conditions and automatic updates | Production confirmed November 22 after the November 21 full daily run: two tabs, full-record custom dates, linked chart tables and daily CSVs for 62 stations/5,948 annual chunks. Twelve chunks rebuilt and 5,936 reused in 16.153 s preparation, with no extra observation requests. Source/rendered data and page-date checks passed. See [release guide](station-history-daily.md). |
@@ -1087,7 +1122,7 @@ those pages are next refreshed.
 | Raster plotting warnings | Confirmed in production November 17: sparse/singleton cell geometry corrected; freeze-free length and departure PNGs rebuilt from cached grids. Dense controls remain pixel-identical and numerical caches unchanged. Monitor subsequent daily rendering. | Complete; monitor |
 | Daily-update speed | Deferred November 22 until after more development items. Later profile consecutive new-date runs, cache-hit/miss behavior, PRISM references and station/staging/render/upload costs before changing products or cadence. | Deferred; moderate |
 | SNODAS source revisions | Define a bounded recheck policy for already processed archives, provenance changes, and affected reference/map invalidation. | Moderate |
-| Completed-year Daily Explorer | WY2025/WY2026 and current navigation are published; full staging retention and production publication passed. Confirm next scheduled production retention before retiring transfer packages. Further expansion is not selected. See [backfill scope](#daily-explorer-backfill-scope). | Complete; scheduled retention check pending |
+| Completed-year Daily Explorer | WY2025/WY2026 and current navigation are published; full staging retention and production publication passed. December 7 scheduled production verification confirmed both years and all four source/rendered release markers unchanged (730 archive dates). Further expansion is not selected. See [backfill scope](#daily-explorer-backfill-scope). | Complete; scheduled retention verified |
 | Station metadata and additional extremes | Scope station/component history and historical extremes comparisons. Calendar-date plot records and the station climatology section are now bounded increments in the [November 6 scope](#station-and-regional-climatology-agreed-november-6-2026); heat metrics are deferred until spring 2027. Any additional formal indices need explicit periods, thresholds, completeness, ties and baseline definitions. | Variable |
 | Station custom date periods | Complete in production, confirmed November 22 after the November 21 full workflow: 62 records/5,948 annual chunks, two tabs, linked historical tables and daily CSVs. Twelve chunks rebuilt and 5,936 reused; history preparation 16.153 s, zero extra observation requests. Automatic updates persist in the existing cron; source/rendered payload and page-date checks passed. Monitor subsequent scheduled reuse; physical-phone/network measurements remain separate. See station-history-daily.md. | Complete in production; monitor |
 | Interactive raster map page (requested November 8, 2026) | Confirmed live November 17, including the Snow extension: 43 current choices, seven daily views, 28 monthly choices, native-cell queries, linked controls and automatic cached publication. Monitor scheduled production refresh/monthly rollover; measure outstanding mobile/network performance. Freeze-date extensions remain separate pilots. | Core and Snow complete; monitor |

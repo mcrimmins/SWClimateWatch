@@ -1,5 +1,11 @@
 # Read-only update-cycle assessment
 
+**Closed:** the user ended further efficiency optimization December 4. The
+resulting daily-run maintenance fixes completed staging/production rollout and
+final scheduled production verification December 7, 2026. No further performance
+implementation or special acceptance run is pending. The collection procedures
+and dated investigation below are retained for reference, not an active task.
+
 Start with existing evidence while the current VM job continues. Do not switch
 branches, pull code, run a second updater, render, hash/scan the archive tree or
 acquire the daily lock for this assessment. The collector never invokes those
@@ -338,3 +344,37 @@ not comparable to the earlier cached timing sample. One CORe weather date remain
 queued for normal retry (29/30 recent; 95/96 Explorer dates). No performance
 investigation is reopened. Production repair rollout and a successful subsequent
 scheduled verification remain required for final closeout.
+
+December 6 production promotion at `2e684fd` subsequently passed. A bounded
+Wildfire-only refresh fetched the one deferred query (READY, zero retries pending,
+40.61 seconds), followed by successful cached site publication in 22m 05s. All
+post-publication checks passed: source/rendered Wildfire/Streamflow/flood/hazards/
+reports/history/sizing, 54 current and 352 historic maps, both archives and
+unchanged production configuration. The schedule stayed unchanged. These are
+promotion/recovery results, not a new scheduled daily-run benchmark. Verify the
+next scheduled production cycle before closing maintenance acceptance; the
+efficiency assessment remains closed.
+
+### December 7 final scheduled verification — maintenance complete
+
+Run `20261207T150002Z-2223656`, dated December 7, completed PUBLISHED in
+3,445.117 seconds (57m 25s), with `published=TRUE` and no workflow error.
+The post-promotion success marker advanced; accepted commit and production
+configuration were unchanged. Wildfire was READY through December 6 with 13
+requests, zero pending retries and 44.67 seconds, confirming a complete fresh
+next-day cycle rather than a same-day cache recovery.
+
+All final validators passed: 42-gauge live refresh and timeline populations,
+dated NOAA flood snapshots (35 matches/26 threshold/20 impact sites),
+source/rendered Wildfire, hazards and storm reports, all 62 station histories,
+frame sizing and all four source/rendered WY2025/WY2026 release markers (730
+archive dates). Streamflow used 42 requests in 11.27 seconds; flood context used
+seven requests/six reference refreshes in 4.58 seconds. Hazards had no stale,
+deferred or pending windows; all 98 storm-report dates were available with no
+stale/missing dates. The maintenance release and stability follow-up are closed.
+
+This duration is an observation, not a measured optimization saving or a runtime
+guarantee for different workloads. Ordinary source freshness/retry and monthly
+monitoring continue. The earlier optional CORe retry is not assessed by this
+verification output and is not a maintenance-closeout blocker. No new caching,
+archive-validation shortcut or rendering optimization is selected.

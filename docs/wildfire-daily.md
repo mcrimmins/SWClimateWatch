@@ -1,7 +1,17 @@
-# Wildfire daily integration — staging acceptance
+# Wildfire daily integration — production verified
 
-December 6, 2026 correctness follow-up (staging accepted; production acceptance
-pending): the active WY2027 window needs 13 source queries, while the
+December 7, 2026 final acceptance: the next scheduled production run
+`20261207T150002Z-2223656` published successfully in 57m 25s. Wildfire completed
+the full next-day refresh through December 6 with 13 requests, zero pending
+retries and 44.67 seconds elapsed. The success marker advanced; accepted commit
+and production configuration were unchanged. All source/rendered Wildfire,
+42-gauge/flood/timeline, hazards/reports, station-history, frame-sizing and both
+archive-year checks passed. All four archive markers remained unchanged.
+Maintenance acceptance is complete; no special follow-up run remains required.
+
+December 6, 2026 correctness follow-up (staging, production promotion and the
+subsequent December 7 scheduled verification are accepted): the active WY2027
+window needs 13 source queries, while the
 old 12-attempt ceiling repeatedly deferred the final daily-perimeter query. Its
 cached response was valid but a day old; the scheduled run correctly reported
 PARTIAL. The daily ceiling and post-run checker now share a 16-request limit.
@@ -20,8 +30,17 @@ four source/rendered WY2025/WY2026 markers passed. Production HEAD/configuration
 and permanent staging configuration were unchanged. Trial reports:
 `/home/crimmins/.local/state/swclimatewatch-staging/wildfire-budget-test-20261206T100323-2125020`.
 The optional weather warning is one missing CORe date queued for retry; it is
-separate from the accepted Wildfire repair. Production rollout and a subsequent
-scheduled-run verification remain pending.
+separate from the accepted Wildfire repair.
+
+Production promotion at `2e684fd` passed December 6: the Wildfire-only refresh
+fetched the one deferred query and completed READY through December 5 with zero
+retries pending in 40.61 seconds. Cached site publication took 22m 05s. All
+source/rendered event/Streamflow/flood/history/sizing checks, 54 current and 352
+historic map checks, all four archive markers and production configuration hash
+passed; the schedule was unchanged. Checkpoint:
+`/home/crimmins/.local/state/swclimatewatch/wildfire-budget-production-20261206T132117-2125020`.
+The same-day retry demonstrated recovery. The required new scheduled production
+daily run under the 16-request allowance passed December 7 as recorded above.
 
 November 30, 2026. The user accepted the isolated staging wildfire trial. This
 increment adds wildfire to the standard connected Explorer and the normal daily
