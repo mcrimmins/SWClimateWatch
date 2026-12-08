@@ -1,0 +1,6 @@
+testthat::test_file("tests/testthat/test-streamflow-flood-context.R",stop_on_failure=TRUE)
+testthat::test_file("tests/testthat/test-streamflow-flood-daily.R",stop_on_failure=TRUE)
+source("scripts/find-streamflow-test-node.R");node<-find_streamflow_test_node()
+for(f in c("tests/streamflow-flood-context.cjs","tests/streamflow-controls.cjs","tests/streamflow-jumps.cjs"))
+  if(system2(node,shQuote(f))!=0L)stop("Combined Explorer browser check failed: ",f)
+message("PASS: bounded NOAA refresh, reference identity, retained releases, unit/date guards and Explorer navigation.")

@@ -1,6 +1,7 @@
 # Local, unpublished station explorer. Source config.R, acis-station-inventory.R,
 # acis-station-daily-pilot.R, map-southwest.R, and
 # acis-station-current-prototype.R before this file.
+if(!exists("swc_timing_run",mode="function"))source("R/workflow-timing.R",local=TRUE)
 
 acis_station_explorer_periods <- c("7day", "30day", "90day", "6month", "12month")
 acis_station_explorer_map_metrics <- c(
@@ -435,7 +436,8 @@ acis_station_explorer_rows <- function(stations, as_of,
       stations$uid[[i]])
   })
   if (length(caches) != nrow(stations)) stop("Station cache count mismatch.")
-  results <- lapply(seq_len(nrow(stations)), function(i) {
+  results <- lapply(seq_len(nrow(stations)), function(i) swc_timing_run(
+    paste0("station.uid.",stations$uid[i],".summaries"),"station-uid-total",{
     if (nrow(stations) > 10L && (i %% 10L == 0L || i == nrow(stations))) {
       message(sprintf("Station explorer: %d/%d records summarized.",
                       i, nrow(stations)))
@@ -448,15 +450,15 @@ acis_station_explorer_rows <- function(stations, as_of,
     threshold_dates <- if (fresh_cache) seq.Date(
       as.Date(threshold_start, origin = "1970-01-01"), as_of,
       by = "day") else as.Date(character())
-    hot_thresholds <- if (fresh_cache) acis_station_temperature_thresholds(
-      cache$daily, "maxt", threshold_dates) else numeric()
-    warm_thresholds <- if (fresh_cache) acis_station_temperature_thresholds(
-      cache$daily, "mint", threshold_dates) else numeric()
-    freeze <- if (fresh_cache) acis_station_freeze_season(
-      cache$daily, as_of) else list(count = NA_integer_, normal = NA_real_,
+    hot_thresholds <- if (fresh_cache) swc_timing_run(paste0("station.uid.",station$uid,".hot_thresholds"),"station-thresholds",acis_station_temperature_thresholds(
+      cache$daily, "maxt", threshold_dates)) else numeric()
+    warm_thresholds <- if (fresh_cache) swc_timing_run(paste0("station.uid.",station$uid,".warm_thresholds"),"station-thresholds",acis_station_temperature_thresholds(
+      cache$daily, "mint", threshold_dates)) else numeric()
+    freeze <- if (fresh_cache) swc_timing_run(paste0("station.uid.",station$uid,".freeze_reference"),"station-freeze",acis_station_freeze_season(
+      cache$daily, as_of)) else list(count = NA_integer_, normal = NA_real_,
                                    anomaly = NA_real_, normal_years = 0L,
                                    start = NA_character_, end = NA_character_)
-    lapply(periods, function(period) {
+    swc_timing_run(paste0("station.uid.",station$uid,".period_summaries"),"station-summary",lapply(periods, function(period) {
       window <- acis_station_period_dates(as_of, period)
       fresh <- !is.null(cache) && as.Date(cache$as_of) >= as_of
       recent <- if (fresh) cache$daily[
@@ -570,12 +572,12 @@ acis_station_explorer_rows <- function(stations, as_of,
         freeze_season_start = freeze$start,
         freeze_season_end = freeze$end,
         stringsAsFactors = FALSE)
-    })
-  })
+    }))
+  }))
   do.call(rbind, unlist(results, recursive = FALSE))
 }
 
-acis_station_explorer_daily_detail <- function(station, cache, as_of) {
+acis_station_explorer_daily_detail <- function(station, cache, as_of, full_record = FALSE) {
   as_of <- as.Date(as_of)
   if (length(as_of) != 1L || is.na(as_of) ||
       (!is.null(cache) &&
@@ -655,7 +657,7 @@ acis_station_explorer_daily_detail <- function(station, cache, as_of) {
   }
   first <- min(vapply(acis_station_explorer_periods, function(period)
     as.numeric(acis_station_period_dates(as_of, period)$start), numeric(1)))
-  recent <- dates >= as.Date(first, origin = "1970-01-01")
+  recent <- if (isTRUE(full_record)) rep(TRUE, length(dates)) else dates >= as.Date(first, origin = "1970-01-01")
   list(
     uid = as.integer(station$uid), sid = station$sid, name = station$name,
     state = station$state, role = station$role,
@@ -677,6 +679,8 @@ write_acis_station_explorer_details <- function(
     module_dir = "R",
     reference_cache_dir = file.path("data","processed","acis-stations","temperature-normals"),
     monthly_cache_dir = file.path("data","processed","acis-stations","monthly-climatology")) {
+  timing_context<-swc_timing_context("station-details")
+  on.exit(swc_timing_restore(timing_context),add=TRUE)
   if (length(caches) != nrow(stations) || anyDuplicated(stations$uid)) {
     stop("Station detail caches do not match the station list.")
   }
@@ -687,27 +691,29 @@ write_acis_station_explorer_details <- function(
                    "acis-station-temperature-records.R",
                    "acis-station-precipitation-records.R","acis-station-monthly-climatology.R"))
     sys.source(file.path(module_dir,module),envir=references)
-  paths <- vapply(seq_len(nrow(stations)), function(i) {
-    detail <- acis_station_explorer_daily_detail(
-      stations[i, , drop = FALSE], caches[[i]], as_of)
-    normals <- references$read_or_build_acis_temperature_normals(
+  paths <- vapply(seq_len(nrow(stations)), function(i) swc_timing_run(
+    paste0("station.uid.",stations$uid[i],".chart_details"),"station-uid-total",{
+    prefix<-paste0("station.uid.",stations$uid[i],".")
+    detail <- swc_timing_run(paste0(prefix,"daily_detail"),"station-chart-data",acis_station_explorer_daily_detail(
+      stations[i, , drop = FALSE], caches[[i]], as_of))
+    normals <- swc_timing_run(paste0(prefix,"temperature_normals"),"station-normals",references$read_or_build_acis_temperature_normals(
       caches[[i]],stations$uid[[i]],
-      reference_cache_dir)
+      reference_cache_dir))
     detail <- references$acis_attach_temperature_normals(detail,normals$reference)
-    detail <- references$acis_attach_temperature_records(detail,caches[[i]])
-    detail <- references$acis_attach_precipitation_records(detail,caches[[i]])
-    monthly <- references$prepare_acis_station_monthly_reference(
-      caches[[i]],stations$uid[[i]],as_of,monthly_cache_dir)
+    detail <- swc_timing_run(paste0(prefix,"temperature_records"),"station-temperature-records",references$acis_attach_temperature_records(detail,caches[[i]]))
+    detail <- swc_timing_run(paste0(prefix,"precipitation_records"),"station-precipitation-records",references$acis_attach_precipitation_records(detail,caches[[i]]))
+    monthly <- swc_timing_run(paste0(prefix,"monthly_reference"),"station-monthly-reference",references$prepare_acis_station_monthly_reference(
+      caches[[i]],stations$uid[[i]],as_of,monthly_cache_dir))
     detail$monthly_climatology <- monthly$reference
-    references$validate_acis_station_monthly_detail(detail,stations$uid[[i]],as_of)
+    swc_timing_run(paste0(prefix,"validate_monthly_detail"),"station-detail-validation",references$validate_acis_station_monthly_detail(detail,stations$uid[[i]],as_of))
     path <- file.path(directory, paste0(as.integer(stations$uid[[i]]), ".json"))
-    writeLines(as.character(jsonlite::toJSON(
+    swc_timing_run(paste0(prefix,"write_detail_json"),"station-detail-output",writeLines(as.character(jsonlite::toJSON(
       detail, dataframe = "rows", na = "null", null = "null", auto_unbox = TRUE,
-      digits = 7)), path, useBytes = TRUE)
+      digits = 7)), path, useBytes = TRUE))
     if (i %% 10L == 0L || i == nrow(stations))
       message(sprintf("Station daily charts: %d/%d references prepared.",i,nrow(stations)))
     path
-  }, character(1))
+  }), character(1))
   unname(paths)
 }
 
@@ -744,7 +750,7 @@ write_acis_station_explorer_prototype <- function(
       !all(c("uid", "period", "period_start", "as_of") %in% names(rows)) ||
       anyDuplicated(rows[c("uid", "period")]) ||
       length(unique(rows$as_of)) != 1L) stop("Invalid explorer rows.")
-  coverage <- acis_station_explorer_coverage(rows)
+  coverage <- swc_timing_run("station.page_coverage","station-page-coverage",acis_station_explorer_coverage(rows))
   for (metric in acis_station_explorer_map_metrics) {
     part <- coverage$detail[coverage$detail$metric == metric, , drop = FALSE]
     rows[[paste0(metric, "_reason_code")]] <- part$reason_code
@@ -811,13 +817,13 @@ write_acis_station_explorer_prototype <- function(
                       days = window$days)
                }),
                stations = display_rows,
-               states = jsonlite::fromJSON(acis_station_explorer_geojson(
-                 states, clip_to_region = FALSE),
+               states = jsonlite::fromJSON(swc_timing_run("station.geometry_states","station-geometry",acis_station_explorer_geojson(
+                 states, clip_to_region = FALSE)),
                                             simplifyVector = FALSE),
-               counties = jsonlite::fromJSON(acis_station_explorer_geojson(counties),
+               counties = jsonlite::fromJSON(swc_timing_run("station.geometry_counties","station-geometry",acis_station_explorer_geojson(counties)),
                                               simplifyVector = FALSE))
-  json <- as.character(jsonlite::toJSON(data, dataframe = "rows", na = "null",
-                                         auto_unbox = TRUE, digits = 7))
+  json <- swc_timing_run("station.serialize_explorer_json","station-page-json",as.character(jsonlite::toJSON(data, dataframe = "rows", na = "null",
+                                         auto_unbox = TRUE, digits = 7)))
   json <- gsub("<", "\\u003c", json, fixed = TRUE)
   template <- paste(readLines(file.path(asset_dir, "index.html"), warn = FALSE,
                               encoding = "UTF-8"), collapse = "\n")
@@ -851,6 +857,8 @@ build_acis_station_explorer_prototype <- function(
                           "reference-network", "daily"),
     output_dir = file.path(swc_acis_station_dir, "station-explorer-prototype"),
     stations = NULL, cached = NULL) {
+  timing_context<-swc_timing_context("station-explorer")
+  on.exit(swc_timing_restore(timing_context),add=TRUE)
   if (is.null(stations)) stations <- acis_reference_station_table(stations_path)
   if (is.null(cached)) cached <- lapply(seq_len(nrow(stations)), function(i) {
     acis_station_read_daily_cache(acis_station_daily_cache_path(
@@ -862,12 +870,12 @@ build_acis_station_explorer_prototype <- function(
   if (length(as_of) != 1L || is.na(as_of)) {
     stop("Invalid station explorer page date.")
   }
-  rows <- acis_station_explorer_rows(stations, as_of, cache_dir, cached)
-  details <- write_acis_station_explorer_details(
-    stations, cached, as_of, output_dir)
+  rows <- swc_timing_run("station.period_summaries","station-total",acis_station_explorer_rows(stations, as_of, cache_dir, cached))
+  details <- swc_timing_run("station.chart_details","station-total",write_acis_station_explorer_details(
+    stations, cached, as_of, output_dir))
   if (!exists("write_acis_station_seasonal_site", mode="function"))
     sys.source(file.path("R","acis-station-seasonal-pilot.R"),envir=environment())
-  write_acis_station_seasonal_site(stations, cached, as_of, output_dir)
-  page <- write_acis_station_explorer_prototype(rows, output_dir)
+  swc_timing_run("station.seasonal_plots","station-seasonal",write_acis_station_seasonal_site(stations, cached, as_of, output_dir))
+  page <- swc_timing_run("station.write_initial_page","station-page",write_acis_station_explorer_prototype(rows, output_dir))
   list(page = page, detail_paths = details, rows = rows, as_of = as.Date(as_of))
 }

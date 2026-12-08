@@ -1,0 +1,6 @@
+testthat::test_file("tests/testthat/test-explorer-frame-sizing.R",stop_on_failure=TRUE)
+source("scripts/find-streamflow-test-node.R");node<-find_streamflow_test_node()
+if(system2(node,shQuote("tests/event-frame-sizing.cjs"))!=0L)stop("Embedded sizing regression failed.")
+files<-c("scripts/wildfire-assets/wildfire-shared.js","scripts/wildfire-assets/explorer-context.js","scripts/nws-hazards-assets/hazards.js","scripts/nws-hazards-assets/hazards-explorer.js")
+for(f in files)if(system2(node,c("--check",shQuote(f)))!=0L)stop("Browser asset syntax failed: ",f)
+message("PASS: embedded Wildfire/hazard sizing checks. Review date changes, help, pagination and narrow screens in the local preview.")

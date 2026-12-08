@@ -2,6 +2,7 @@
 .swc_daily_module_files <- Filter(function(x) is.character(x)&&length(x)==1L,
   lapply(sys.frames(),function(frame) frame$ofile))
 source(file.path(dirname(tail(.swc_daily_module_files,1)[[1]]),"monthly-publish.R"))
+source(file.path(dirname(tail(.swc_daily_module_files,1)[[1]]),"workflow-timing.R"),local=TRUE)
 source(file.path(dirname(tail(.swc_daily_module_files,1)[[1]]),"site-cache.R"),local=TRUE)
 source(file.path(dirname(tail(.swc_daily_module_files,1)[[1]]),"acis-station-monthly-climatology.R"),local=TRUE)
 rm(.swc_daily_module_files)
@@ -85,6 +86,14 @@ swc_daily_publish_destination <- function(
 
 swc_daily_publish_marker_path <- function(destination) {
   destination <- swc_daily_publish_destination(destination)
+  if(identical(tolower(Sys.getenv("SWC_STREAMFLOW")),"true")) {
+    source("R/streamflow-daily.R",local=TRUE)
+    streamflow_daily_guard()
+  }
+  if(tolower(Sys.getenv("SWC_DAILY_CONNECTED"))=="true") {
+    source("R/daily-explorer-connected-publication.R",local=TRUE)
+    connected_publication_guard(destination)
+  }
   directory <- file.path("data", "diagnostics", "daily-publish")
   if (identical(destination, swc_daily_publish_live_destination())) {
     return(file.path(directory, "last-success.csv"))
@@ -108,7 +117,7 @@ swc_daily_publish_summary_lines <- function(record, prism = NULL, snow = NULL,
                                             stations = NULL, validation = NULL,
                                             failed_stage = NULL,
                                             destination = swc_daily_publish_live_destination(),
-                                            explorer = NULL, weather = NULL, monthly = NULL, interactive = NULL) {
+                                            explorer = NULL, weather = NULL, monthly = NULL, interactive = NULL, storm_reports = NULL, nws_hazards = NULL, streamflow = NULL, wildfire = NULL) {
   status <- switch(record$status[[1L]],
                    PUBLISHED = "Published", PREVIEW = "Preview complete",
                    SKIPPED_UNCHANGED = "Update complete; upload skipped",
@@ -169,6 +178,10 @@ swc_daily_publish_summary_lines <- function(record, prism = NULL, snow = NULL,
         stations$pending > 0L)
       station_line <- paste0(station_line, "; ", stations$pending, " delayed")
     lines <- c(lines, paste0(station_line, "."))
+    h <- stations$history
+    if(is.data.frame(h)&&nrow(h)==1L&&all(c("status","stations","years","built","reused","seconds")%in%names(h)))
+      lines <- c(lines,sprintf("Station history: %s; %d stations, %d annual chunks; %d rebuilt, %d reused; 0 extra observation requests (%ss).",
+        h$status,h$stations,h$years,h$built,h$reused,h$seconds))
   }
   if (is.list(explorer) && all(c("days", "maps", "built", "reused") %in% names(explorer))) {
     lines <- c(lines, sprintf("Daily Explorer: %d days, %d maps; %d dates rebuilt, %d reused.",
@@ -193,7 +206,23 @@ swc_daily_publish_summary_lines <- function(record, prism = NULL, snow = NULL,
         sprintf("Weather means (7/30 days): %d periods, %d maps; %d built, %d reused; %d deferred, %d unavailable (%s).",
           means$periods,means$maps,means$built,means$reused,means$deferred,means$unavailable,swc_publish_elapsed(means$seconds)))
   }
+  if(is.list(wildfire)&&!identical(wildfire$status,"DISABLED"))lines<-c(lines,
+    sprintf("Wildfire: %s through %s; %d requests, %d retries pending (%.1fs).",wildfire$status,wildfire$cutoff,wildfire$requests,wildfire$retry_pending,wildfire$seconds))
+  if(is.list(streamflow)&&!identical(streamflow$status,"DISABLED"))lines<-c(lines,
+    sprintf("Streamflow: %s; %d gauges through %s; %s requests (%.1fs).",streamflow$status,streamflow$gauges,streamflow$cutoff,streamflow$requests,streamflow$seconds))
+  if(is.list(streamflow$flood_context)&&!identical(streamflow$flood_context$status,"DISABLED")){
+    f<-streamflow$flood_context
+    lines<-c(lines,sprintf("Flood context: %s; %d NOAA matches, %d threshold sites, %d impact sites; %d requests, %d references refreshed (%.1fs).",f$status,f$matched,f$thresholds,f$impacts,f$requests,f$reference_refreshes,f$seconds))
+  }
   lines <- c(lines,swc_monthly_summary_line(monthly))
+  if(is.list(nws_hazards)&&!identical(nws_hazards$status,"DISABLED"))lines<-c(lines,
+    sprintf("NWS hazards: %s; %d events through %s; %d requests, %d refreshed, %d reused; %d stale, %d deferred; %d retries pending (%ss).",
+      nws_hazards$status,nws_hazards$events,nws_hazards$cutoff,nws_hazards$requests,nws_hazards$refreshed,
+      nws_hazards$reused,nws_hazards$stale,nws_hazards$deferred,nws_hazards$retry_pending,nws_hazards$seconds))
+  if(is.list(storm_reports)&&!identical(storm_reports$status,"DISABLED"))lines<-c(lines,
+    sprintf("Storm reports: %s; %d/%d dates available, %d reports; %d refreshed, %d reused; %d requests; %d stale, %d missing (%ss).",
+      storm_reports$status,storm_reports$available,storm_reports$dates,storm_reports$reports,
+      storm_reports$refreshed,storm_reports$reused,storm_reports$requests,storm_reports$stale,storm_reports$missing,storm_reports$seconds))
   if(is.list(interactive)&&length(interactive$status)==1L&&interactive$status %in% c("READY","REUSED")) lines <- c(lines,
     sprintf("Interactive Maps: %s; %d daily bundles through %s; %d current products (%d unavailable); monthly through %s.",
       tolower(interactive$status),interactive$daily_bundles,interactive$daily_through,interactive$current_products,
@@ -327,7 +356,7 @@ swc_daily_publish_station_context <- function() {
 }
 
 swc_daily_publish_update_stations <- function(today = Sys.Date()) {
-  context<-swc_daily_publish_station_context()
+  context<-swc_timing_run("station.load_modules","station-input",swc_daily_publish_station_context())
   context$run_swc_station_beta_update(today = today)
 }
 
@@ -450,7 +479,8 @@ swc_daily_publish_validate_explorer <- function(output_dir,
   source(adapter, local = TRUE)
   checked <- validate_daily_explorer_assets(file.path(output_dir, "daily-explorer"))
   page <- file.path(output_dir, "pages", "daily-explorer.html")
-  if (!file.exists(page) || !grepl("../daily-explorer/index.html?embedded=1",
+  entry<-if(tolower(Sys.getenv("SWC_DAILY_CONNECTED"))=="true")"../daily-explorer/connected/index.html?embedded=1"else"../daily-explorer/index.html?embedded=1"
+  if (!file.exists(page) || !grepl(entry,
       paste(readLines(page, warn = FALSE), collapse = "\n"), fixed = TRUE))
     stop("Rendered Daily Explorer page is missing or unlinked; S3 sync stopped.")
   # Ensure Quarto copied the newly staged payload, rather than an older render.
@@ -513,6 +543,13 @@ swc_daily_publish_validate_stations <- function(output_dir) {
       stop("Rendered station page does not link monthly climatology assets; S3 sync stopped.",call.=FALSE)
   }
   swc_cache_validate_app(station_dir)
+  station_history_html <- paste(readLines(file.path(station_dir,"index.html"),warn=FALSE),collapse="\n")
+  if (grepl('src="station-history-tabs(\\.swc-[a-f0-9]{16})?\\.js"',station_history_html)) {
+    history_context <- new.env(parent=environment())
+    sys.source(file.path("R","station-history-integration.R"),envir=history_context)
+    history_context$validate_station_history_integration(station_dir)
+    swc_cache_validate_app(file.path(station_dir,"custom-history"))
+  }
   if (grepl("cumulative/index.html", explorer_js, fixed = TRUE)) {
     context <- new.env(parent = environment())
     if (!exists("validate_acis_station_cumulative_site", mode = "function"))
@@ -599,6 +636,10 @@ swc_daily_publish_sync <- function(
     destination = swc_daily_publish_destination(destination),
     region = "us-west-2", dry_run = dry_run, delete = FALSE,
     render = TRUE, extra_validation = function(output_dir) {
+      if(tolower(Sys.getenv("SWC_STORM_REPORTS"))=="true") {
+        source("R/storm-reports-daily.R",local=TRUE)
+        validate_storm_reports_daily(output_dir)
+      }
       swc_daily_publish_validate_snow(output_dir)
       swc_daily_publish_validate_stations(output_dir)
       swc_daily_publish_validate_explorer(output_dir)
@@ -606,6 +647,10 @@ swc_daily_publish_sync <- function(
         report_dir=file.path("data","diagnostics","weather-publication-status"))
       weather_valid <<- isTRUE(assessment)
       weather_report <<- attr(assessment,"weather_report")
+      if(tolower(Sys.getenv("SWC_NWS_HAZARDS"))=="true") {
+        source("R/nws-hazards-daily.R",local=TRUE)
+        validate_nws_hazards_daily(output_dir)
+      }
     })
   if (is.list(result)) result$weather_validation <- weather_valid
   if (is.list(result)) result$weather_report <- weather_report
@@ -627,6 +672,18 @@ swc_daily_publish_update_interactive <- function(today=Sys.Date(),enabled=file.e
   result
 }
 
+swc_daily_publish_update_storm_reports <- function(today=Sys.Date()) {
+  if(tolower(Sys.getenv("SWC_STORM_REPORTS"))!="true")return(list(status="DISABLED"))
+  source("R/storm-reports-daily.R",local=TRUE)
+  prepare_storm_reports_daily(download=TRUE)
+}
+
+swc_daily_publish_update_nws_hazards <- function(today=Sys.Date()) {
+  if(tolower(Sys.getenv("SWC_NWS_HAZARDS"))!="true")return(list(status="DISABLED"))
+  source("R/nws-hazards-daily.R",local=TRUE)
+  prepare_nws_hazards_daily(download=TRUE)
+}
+
 run_swc_daily_publish <- function(
     today = Sys.Date(), dry_run = TRUE, force_publish = FALSE,
     destination = swc_daily_publish_destination(),
@@ -642,13 +699,38 @@ run_swc_daily_publish <- function(
     explorer_update = swc_daily_publish_update_explorer,
     weather_update = swc_daily_publish_update_weather,
     monthly_update = swc_daily_publish_update_monthly,
-    interactive_update = swc_daily_publish_update_interactive) {
+    interactive_update = swc_daily_publish_update_interactive,
+    storm_reports_update = swc_daily_publish_update_storm_reports,
+    nws_hazards_update = swc_daily_publish_update_nws_hazards,
+    streamflow_update = function(today) {
+      if(!identical(tolower(Sys.getenv("SWC_STREAMFLOW")),"true")){
+        if(identical(tolower(Sys.getenv("SWC_STREAMFLOW_FLOOD")),"true"))stop("Flood context requires Streamflow.")
+        return(list(status="DISABLED"))
+      }
+      source("R/streamflow-daily.R",local=TRUE);update_streamflow_daily(today)
+    },
+    wildfire_update = function(today) {
+      if(!identical(tolower(Sys.getenv("SWC_WILDFIRE")),"true"))return(list(status="DISABLED"))
+      source("R/wildfire-daily.R",local=TRUE);update_wildfire_daily(today)
+    }) {
   if (!is.logical(dry_run) || length(dry_run) != 1L || is.na(dry_run) ||
       !is.logical(force_publish) || length(force_publish) != 1L ||
       is.na(force_publish)) {
     stop("`dry_run` and `force_publish` must be TRUE or FALSE.", call. = FALSE)
   }
   destination <- swc_daily_publish_destination(destination)
+  if(tolower(Sys.getenv("SWC_DAILY_CONNECTED"))=="true") {
+    source("R/daily-explorer-connected-publication.R",local=TRUE)
+    connected_publication_guard(destination)
+  }
+  if(tolower(Sys.getenv("SWC_DAILY_WY2025_STAGING"))=="true") {
+    source("R/daily-explorer-wy2025-staging.R",local=TRUE)
+    wy2025_staging_guard(destination)
+  }
+  if(tolower(Sys.getenv("SWC_DAILY_ARCHIVE_STAGING"))=="true") {
+    source("R/daily-explorer-archive-staging.R",local=TRUE)
+    daily_archive_staging_guard(destination)
+  }
   if (is.null(publish)) {
     publish <- function(dry_run) swc_daily_publish_sync(dry_run, destination)
   }
@@ -657,6 +739,8 @@ run_swc_daily_publish <- function(
     stop("Expected one run date.", call. = FALSE)
   }
   started <- Sys.time()
+  timing_context <- swc_timing_context("daily")
+  on.exit(swc_timing_restore(timing_context), add=TRUE)
   record <- data.frame(
     run_id = paste0(format(started, "%Y%m%dT%H%M%SZ", tz = "UTC"),
                     "-", Sys.getpid()),
@@ -674,14 +758,14 @@ run_swc_daily_publish <- function(
     if (!dry_run) swc_ntfy_send_safe(event, message, notify = notify)
     invisible(NULL)
   }
-  prism <- snow <- stations <- explorer <- weather <- monthly <- interactive <- publication <- NULL
+  prism <- snow <- stations <- explorer <- weather <- monthly <- interactive <- publication <- storm_reports <- nws_hazards <- streamflow <- wildfire <- NULL
   finish <- function(event, failed_stage = NULL) {
     record$elapsed_seconds <<- round(as.numeric(difftime(
       Sys.time(), started, units = "secs")), 3)
     lines <- swc_daily_publish_summary_lines(
       record, prism, snow, stations,
       if (is.list(publication)) publication$validation else NULL,
-      failed_stage = failed_stage, destination = destination, explorer = explorer, weather = weather, monthly = monthly, interactive = interactive)
+      failed_stage = failed_stage, destination = destination, explorer = explorer, weather = weather, monthly = monthly, interactive = interactive,storm_reports=storm_reports,nws_hazards=nws_hazards,streamflow=streamflow,wildfire=wildfire)
     message(paste(lines, collapse = "\n"))
     if (!is.null(event)) send(event, paste(lines, collapse = "\n"))
     lines
@@ -692,7 +776,7 @@ run_swc_daily_publish <- function(
                             if (!identical(destination,
                                            swc_daily_publish_live_destination()))
                               paste0(" Destination: ", destination) else ""))
-    prism <- prism_update()
+    prism <- swc_timing_run("PRISM update","daily-component",prism_update())
     if (!is.list(prism) || !is.data.frame(prism$summary) ||
         nrow(prism$summary) != 1L ||
         !"data_changed" %in% names(prism$summary)) {
@@ -703,11 +787,11 @@ run_swc_daily_publish <- function(
                             if (record$prism_data_changed) "new or revised data"
                             else "no data change", "."))
     stage <- "Daily Explorer update"
-    explorer <- explorer_update()
+    explorer <- swc_timing_run("Daily Explorer update","daily-component",explorer_update())
     if (!is.list(explorer) || !identical(explorer$status, "STAGED"))
       stop("Daily Explorer did not return a staged result; publication stopped.")
     stage <- "optional weather maps"
-    weather <- tryCatch(weather_update(today),error=function(error) {
+    weather <- tryCatch(swc_timing_run("Weather update","daily-component",weather_update(today)),error=function(error) {
       if (exists("disable_weather_circulation",mode="function"))
         try(disable_weather_circulation(),silent=TRUE)
       list(status="ERROR",error=conditionMessage(error))
@@ -735,8 +819,28 @@ run_swc_daily_publish <- function(
         length(weather$lag_days)==1L && !is.na(weather$lag_days) && weather$lag_days>3L)
       send("warning",paste0("Latest retained weather maps are ",weather$lag_days,
         " days old. Core publishing will continue; check source freshness and backfill status."))
+    stage <- "storm report update"
+    storm_reports <- swc_timing_run("Storm report update","daily-component",storm_reports_update(today))
+    if(!is.list(storm_reports)||length(storm_reports$status)!=1L||
+      !storm_reports$status%in%c("DISABLED","READY","PARTIAL","UNAVAILABLE"))stop("Invalid storm report update result.")
+    if(storm_reports$status%in%c("PARTIAL","UNAVAILABLE"))send("warning","Storm reports have stale or missing dates; verified cached data and explicit unavailable notices will be published. Retries resume next run.")
+    stage <- "NWS hazard update"
+    nws_hazards <- swc_timing_run("NWS hazard update","daily-component",nws_hazards_update(today))
+    if(!is.list(nws_hazards)||length(nws_hazards$status)!=1L||
+      !nws_hazards$status%in%c("DISABLED","READY","PARTIAL","UNAVAILABLE"))stop("Invalid NWS hazard update result.")
+    if(nws_hazards$status%in%c("PARTIAL","UNAVAILABLE"))send("warning","NWS hazard archives have stale or missing windows; coverage notices are shown and automatic retries resume next run.")
+    stage <- "Streamflow update"
+    streamflow <- swc_timing_run("Streamflow and flood update","daily-component",streamflow_update(today))
+    if(!is.list(streamflow)||!streamflow$status%in%c("DISABLED","READY","PARTIAL","UNAVAILABLE"))stop("Invalid Streamflow update result.")
+    if(streamflow$status%in%c("PARTIAL","UNAVAILABLE"))send("warning","Streamflow refresh incomplete; verified observations retain their dates. Automatic retries resume next run.")
+    if(is.list(streamflow$flood_context)&&streamflow$flood_context$status%in%c("PARTIAL","UNAVAILABLE"))send("warning","NOAA flood context is incomplete. Retained references and observations remain dated; automatic retries resume next run.")
+    stage <- "wildfire update"
+    wildfire <- swc_timing_run("Wildfire update","daily-component",wildfire_update(today))
+    if(!is.list(wildfire)||!wildfire$status%in%c("DISABLED","READY","PARTIAL","UNAVAILABLE"))stop("Invalid wildfire update result.")
+    if(wildfire$status=="UNAVAILABLE")stop("No verified wildfire snapshot; publication stopped.")
+    if(wildfire$status=="PARTIAL")send("warning","Wildfire refresh incomplete; verified dates and coverage notices remain explicit. Automatic retries resume next run.")
     stage <- "SNODAS update"
-    snow <- tryCatch(snow_update(today), error = function(error) {
+    snow <- tryCatch(swc_timing_run("Snow update","daily-component",snow_update(today)), error = function(error) {
       list(maps = list(status = "ERROR"), error = conditionMessage(error))
     })
     if (!is.list(snow) || !is.list(snow$maps) ||
@@ -757,7 +861,7 @@ run_swc_daily_publish <- function(
       send("warning", "SNODAS quality gate held the new map. The last verified snow page will be retained.")
     }
     stage <- "station update"
-    stations <- tryCatch(station_update(today), error = function(error)
+    stations <- tryCatch(swc_timing_run("Station update","daily-component",station_update(today)), error = function(error)
       list(status = "ERROR", error = conditionMessage(error)))
     if (!is.list(stations) || length(stations$status) != 1L ||
         is.na(stations$status))
@@ -771,7 +875,7 @@ run_swc_daily_publish <- function(
                              " delayed station caches; see the station update log."))
     }
     stage <- "monthly climate update"
-    monthly <- monthly_update(today)
+    monthly <- swc_timing_run("Monthly Climate update","daily-component",monthly_update(today))
     if(!is.list(monthly)||length(monthly$status)!=1L||is.na(monthly$status)) stop("Monthly update returned an invalid result.")
     if(!identical(monthly$status,"DISABLED")) {
       if(isTRUE(monthly$needs_attention)) send("warning",swc_monthly_summary_line(monthly))
@@ -784,28 +888,37 @@ run_swc_daily_publish <- function(
       "; SNODAS: ", record$snow_status,
       "; stations: ", stations$status, "."))
     stage <- "interactive viewer update"
-    interactive <- interactive_update(today)
+    interactive <- swc_timing_run("Interactive Maps preparation","daily-component",interactive_update(today))
     if(!is.list(interactive)||length(interactive$status)!=1L||!interactive$status %in% c("READY","REUSED","DISABLED"))
       stop("Interactive Maps refresh failed; publication stopped.")
     stage <- "site publication"
-    current <- site_fingerprint()
     previous <- swc_daily_publish_read_marker(marker_path)
-    changed <- isTRUE(force_publish) || is.null(previous) ||
-      !identical(current, previous)
+    publication_required <- isTRUE(force_publish) ||
+      (is.list(wildfire) && wildfire$status %in% c("READY","PARTIAL")) ||
+      (is.list(streamflow) && streamflow$status %in% c("READY","PARTIAL")) || is.null(previous)
+    if (publication_required) {
+      # The comparison cannot change the decision. Keep publication validators
+      # and the fresh post-render fingerprint used for the success marker.
+      message("Pre-publication fingerprint skipped: publication already required.")
+      changed <- TRUE
+    } else {
+      current <- swc_timing_run("Fingerprint source site","fingerprint",site_fingerprint())
+      changed <- !identical(current, previous)
+    }
     record$site_changed <- changed
     if (!changed) {
       record$status <- "SKIPPED_UNCHANGED"
       message("Site source is unchanged since the last successful sync; upload skipped.")
       lines <- finish("success")
       return(invisible(list(status = record$status, prism = prism,
-                            snow = snow, stations = stations, explorer = explorer, weather = weather, monthly = monthly, interactive = interactive,
+                            snow = snow, stations = stations, explorer = explorer, weather = weather, monthly = monthly, interactive = interactive,storm_reports=storm_reports,nws_hazards=nws_hazards,streamflow=streamflow,wildfire=wildfire,
                             destination = destination,
                             published = FALSE,
                             elapsed_seconds = record$elapsed_seconds,
                             summary_lines = lines)))
     }
     send("progress", "Rendering and validating the site, then syncing it to S3.")
-    publication <- publish(dry_run = dry_run)
+    publication <- swc_timing_run("Site publication","publication-total",publish(dry_run = dry_run))
     if(is.list(publication) && is.data.frame(publication$weather_report) &&
         is.list(weather) && weather$status %in% c("READY","PARTIAL"))
       weather$coverage <- publication$weather_report
@@ -817,13 +930,13 @@ run_swc_daily_publish <- function(
       record$status <- "PREVIEW"
     } else {
       # Render may refresh generated source files, so store its final signature.
-      swc_daily_publish_write_marker(marker_path, site_fingerprint())
+      swc_daily_publish_write_marker(marker_path, swc_timing_run("Fingerprint published source site","fingerprint",site_fingerprint()))
       record$status <- "PUBLISHED"
       record$published <- TRUE
     }
     lines <- finish(if (dry_run) NULL else "success")
     invisible(list(status = record$status, prism = prism, snow = snow,
-                   stations = stations, explorer = explorer, weather = weather, monthly = monthly, interactive = interactive,
+                   stations = stations, explorer = explorer, weather = weather, monthly = monthly, interactive = interactive,storm_reports=storm_reports,nws_hazards=nws_hazards,streamflow=streamflow,wildfire=wildfire,
                    destination = destination,
                    published = record$published,
                    validation = if (is.list(publication)) publication$validation

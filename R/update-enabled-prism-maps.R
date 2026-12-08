@@ -1,4 +1,7 @@
 # Dispatch map builders from the enabled settings in the product catalog.
+.swc_map_module_files<-Filter(function(x)is.character(x)&&length(x)==1L,lapply(sys.frames(),function(frame)frame$ofile))
+source(file.path(dirname(tail(.swc_map_module_files,1)[[1]]),"workflow-timing.R"),local=TRUE)
+rm(.swc_map_module_files)
 
 enabled_map_product_values <- function(products, ids, values) {
   ids <- as.character(ids)
@@ -121,6 +124,8 @@ update_enabled_prism_maps <- function(
     overwrite = TRUE,
     quiet = FALSE,
     timing_path = file.path("data", "diagnostics", "map-update-timings.csv")) {
+  timing_context<-swc_timing_context("maps")
+  on.exit(swc_timing_restore(timing_context),add=TRUE)
   old_options <- options(
     swc.map.product.scale_modes = stats::setNames(products$scale, products$id)
   )
@@ -137,6 +142,15 @@ update_enabled_prism_maps <- function(
   results <- list()
   run_id <- paste0(format(Sys.time(), "%Y%m%dT%H%M%SZ", tz = "UTC"), "-", Sys.getpid())
   timing_rows <- list()
+  # Keep completed/failed family evidence even if a later builder stops the run.
+  on.exit({
+    if(!is.null(timing_path)&&length(timing_rows))tryCatch({
+      dir.create(dirname(timing_path),recursive=TRUE,showWarnings=FALSE)
+      append<-file.exists(timing_path)&&file.info(timing_path)$size>0
+      utils::write.table(do.call(rbind,timing_rows),timing_path,sep=",",row.names=FALSE,
+        col.names=!append,append=append,qmethod="double")
+    },error=function(e)message("Map timing report could not be written."))
+  },add=TRUE)
   record_timing <- function(name, status, started_utc, elapsed_seconds, output_count) {
     row <- data.frame(
       run_id = run_id,
@@ -171,7 +185,7 @@ update_enabled_prism_maps <- function(
     common_args <- list(overwrite = overwrite, quiet = quiet)
     common_args <- common_args[names(common_args) %in% names(formals(fun))]
     value <- tryCatch(
-      do.call(fun, c(args, common_args)),
+      swc_timing_run(paste0("map.",name),"map-family",do.call(fun, c(args, common_args))),
       error = function(error) {
         elapsed <- proc.time()[["elapsed"]] - started
         record_timing(name, "FAILED", started_utc, elapsed, 0L)
@@ -210,9 +224,8 @@ update_enabled_prism_maps <- function(
       list(map_products = plan$last_freeze))
   run("freeze_free", build_current_prism_freeze_free_maps,
       list(map_products = plan$freeze_free))
-  results$retained_freeze_layout <- refresh_retained_prism_freeze_maps(
-    products = products, quiet = quiet
-  )
+  results$retained_freeze_layout <- swc_timing_run("map.retained_freeze_layout","map-family",
+    refresh_retained_prism_freeze_maps(products = products, quiet = quiet))
   run("temperature_daily_percentiles", build_current_temperature_percentile_maps,
       list(variables = plan$temperature_daily_percentiles))
   run("precipitation_accumulations", build_current_precipitation_maps,
@@ -241,19 +254,6 @@ update_enabled_prism_maps <- function(
       list(map_products = plan$water_year_maximum))
   run("water_year_concentration", build_current_prism_water_year_concentration_map)
   timings <- do.call(rbind, timing_rows)
-  if (!is.null(timing_path)) {
-    dir.create(dirname(timing_path), recursive = TRUE, showWarnings = FALSE)
-    append <- file.exists(timing_path) && file.info(timing_path)$size > 0
-    utils::write.table(
-      timings,
-      timing_path,
-      sep = ",",
-      row.names = FALSE,
-      col.names = !append,
-      append = append,
-      qmethod = "double"
-    )
-  }
   attr(results, "timings") <- timings
   invisible(results)
 }

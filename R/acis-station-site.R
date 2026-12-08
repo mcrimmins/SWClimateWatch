@@ -4,7 +4,10 @@
   lapply(sys.frames(),function(frame)frame$ofile))
 source(file.path(dirname(tail(.swc_station_module_files,1)[[1]]),"acis-station-monthly-climatology.R"),local=TRUE)
 source(file.path(dirname(tail(.swc_station_module_files,1)[[1]]),"site-cache.R"),local=TRUE)
-rm(.swc_station_module_files)
+source(file.path(dirname(tail(.swc_station_module_files,1)[[1]]),"workflow-timing.R"),local=TRUE)
+for (.swc_history_module in c("station-custom-dates-pilot.R","station-history-integration.R","station-history-daily.R"))
+  source(file.path(dirname(tail(.swc_station_module_files,1)[[1]]),.swc_history_module),local=TRUE)
+rm(.swc_station_module_files,.swc_history_module)
 
 swc_station_beta_files <- c(
   "index.html", "explorer.js", "explorer.css", "leaflet.js", "leaflet.css",
@@ -78,6 +81,12 @@ swc_station_beta_snapshot <- function(directory) {
     sys.source(file.path("R","acis-station-seasonal-pilot.R"),envir=context)
     context$validate_station_seasonal_integration(directory)
   }
+  if (grepl('src="station-history-tabs(\\.swc-[a-f0-9]{16})?\\.js"', html)) {
+    context <- new.env(parent=environment())
+    sys.source(file.path("R","station-history-integration.R"),envir=context)
+    context$validate_station_history_integration(directory)
+    swc_cache_validate_app(file.path(directory,"custom-history"))
+  }
   list(date = as.Date(rows$as_of[[1L]]), rows = rows,
        stations = length(unique(rows$uid)),
        mapped = length(unique(rows$uid[rows$role == "fixed"])),
@@ -96,9 +105,9 @@ swc_station_beta_stage <- function(
       !file.exists(file.path(parent, "_quarto.yml")))
     stop("Station staging destination must be this site's stations directory.",
          call. = FALSE)
-  snapshot <- swc_station_beta_snapshot(source_dir)
+  snapshot <- swc_timing_run("station.validate_source_snapshot","station-snapshot-validation",swc_station_beta_snapshot(source_dir))
   if (dir.exists(destination)) {
-    previous <- swc_station_beta_snapshot(destination)
+    previous <- swc_timing_run("station.validate_previous_snapshot","station-snapshot-validation",swc_station_beta_snapshot(destination))
     if (previous$date > snapshot$date)
       stop("Refusing to replace a newer verified station snapshot.",
            call. = FALSE)
@@ -107,7 +116,7 @@ swc_station_beta_stage <- function(
   backup <- tempfile("stations-backup-", tmpdir = parent)
   dir.create(stage)
   on.exit(if (dir.exists(stage)) unlink(stage, recursive = TRUE), add = TRUE)
-  copied <- file.copy(file.path(source_dir, swc_station_beta_files), stage)
+  copied <- swc_timing_run("station.copy_main_assets","station-copy",file.copy(file.path(source_dir, swc_station_beta_files), stage))
   for(name in c("monthly-climatology.js","monthly-climatology.css"))
     if(file.exists(file.path(source_dir,name))&&!file.copy(file.path(source_dir,name),stage))
       stop("Could not copy station monthly climatology assets; last good page retained.")
@@ -117,21 +126,29 @@ swc_station_beta_stage <- function(
   dir.create(file.path(stage, "station-details"))
   details <- list.files(file.path(source_dir, "station-details"),
                         pattern = "^[0-9]+\\.json$", full.names = TRUE)
-  detail_copied <- file.copy(details, file.path(stage, "station-details"))
+  detail_copied <- swc_timing_run("station.copy_detail_json","station-copy",file.copy(details, file.path(stage, "station-details")))
   if (!all(copied) || !length(details) || !all(detail_copied))
     stop("Could not copy the full station snapshot; last good page retained.",
          call. = FALSE)
   linked_js <- paste(readLines(file.path(source_dir,"explorer.js"),warn=FALSE),collapse="\n")
   if (grepl("cumulative/index.html",linked_js,fixed=TRUE) &&
       dir.exists(file.path(source_dir, "cumulative")) &&
-      !file.copy(file.path(source_dir, "cumulative"), stage, recursive = TRUE))
+      !swc_timing_run("station.copy_cumulative","station-copy",file.copy(file.path(source_dir, "cumulative"), stage, recursive = TRUE)))
     stop("Could not copy cumulative station resources; last good page retained.")
   if (grepl("seasonal/index.html",linked_js,fixed=TRUE) &&
       dir.exists(file.path(source_dir, "seasonal")) &&
-      !file.copy(file.path(source_dir, "seasonal"), stage, recursive = TRUE))
+      !swc_timing_run("station.copy_seasonal","station-copy",file.copy(file.path(source_dir, "seasonal"), stage, recursive = TRUE)))
     stop("Could not copy seasonal station resources; last good page retained.")
-  swc_cache_version_app(stage)
-  swc_station_beta_snapshot(stage)
+  history_html <- paste(readLines(file.path(source_dir,"index.html"),warn=FALSE),collapse="\n")
+  if (grepl('src="station-history-tabs(\\.swc-[a-f0-9]{16})?\\.js"',history_html)) {
+    extra <- c("station-history-tabs.js","station-history-tabs.css","integration-summary.csv","history-checksums.csv")
+    if (!all(file.copy(file.path(source_dir,extra),stage)) ||
+        !swc_timing_run("station.copy_historical_app","station-copy",file.copy(file.path(source_dir,"custom-history"),stage,recursive=TRUE,copy.date=TRUE)))
+      stop("Could not copy historical station resources; last good page retained.")
+    swc_timing_run("station.version_history_assets","station-assets",swc_cache_version_app(file.path(stage,"custom-history")))
+  }
+  swc_timing_run("station.version_assets","station-assets",swc_cache_version_app(stage))
+  swc_timing_run("station.validate_candidate_snapshot","station-snapshot-validation",swc_station_beta_snapshot(stage))
   had_previous <- dir.exists(destination)
   if (had_previous && !file.rename(destination, backup))
     stop("Could not preserve the last good station page.", call. = FALSE)
@@ -163,6 +180,8 @@ run_swc_station_beta_update <- function(today = Sys.Date(),
                                         log_path = file.path(
                                           "data", "diagnostics", "acis-stations",
                                           "beta-update-runs.csv")) {
+  timing_context<-swc_timing_context("stations")
+  on.exit(swc_timing_restore(timing_context),add=TRUE)
   started <- Sys.time()
   target <- as.Date(today) - 1L
   row <- data.frame(run_utc = format(started, "%Y-%m-%d %H:%M:%S UTC", tz = "UTC"),
@@ -178,14 +197,16 @@ run_swc_station_beta_update <- function(today = Sys.Date(),
     swc_station_beta_log(row, log_path)
   }, add = TRUE)
   tryCatch({
-    update <- run_acis_station_explorer_update_pilot(
+    update <- swc_timing_run("station.refresh_and_build","station-total",run_acis_station_explorer_update_pilot(
       as_of = target, max_requests = max_requests,
-      refresh_days = refresh_days, build_page = TRUE, fetch = fetch)
+      refresh_days = refresh_days, build_page = TRUE, fetch = fetch))
     if (is.na(update$page)) stop("Station explorer did not build a page.")
     # The publication screen writes the fully screened page and readiness files.
-    sys.source(file.path("scripts", "audit-acis-station-publication.R"),
-               envir = environment())
-    snapshot <- swc_station_beta_stage()
+    swc_timing_run("station.publication_audit","station-total",sys.source(file.path("scripts", "audit-acis-station-publication.R"),
+               envir = environment()))
+    completion <- swc_timing_run("station.finish_snapshot","station-total",swc_station_beta_finish(source_dir=file.path(swc_acis_station_dir,"station-explorer-prototype")))
+    snapshot <- completion$snapshot
+    history <- completion$history
     row$status <- if (length(update$failures) || any(update$after$pending))
       "UPDATED_WITH_STALE_STATIONS" else "UPDATED"
     row$station_date <- as.character(snapshot$date)
@@ -199,7 +220,8 @@ run_swc_station_beta_update <- function(today = Sys.Date(),
          stations = snapshot$stations, mapped = snapshot$mapped,
          pending = row$pending_caches, failures = update$failures,
          provisional_30day = snapshot$provisional_30day,
-         partial_temperature_30day = snapshot$partial_temperature_30day)
+         partial_temperature_30day = snapshot$partial_temperature_30day,
+         history = history)
   }, error = function(error) {
     row$error <<- conditionMessage(error)
     stop(error)

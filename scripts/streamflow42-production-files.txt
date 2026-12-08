@@ -1,0 +1,9 @@
+R/streamflow-expansion-production.R
+scripts/promote-streamflow42-production.sh
+scripts/export-streamflow42-production.R
+scripts/test-streamflow42-production.R
+scripts/streamflow42-production-files.txt
+scripts/deploy-site-s3.R
+scripts/publish-site-s3.R
+tests/testthat/test-streamflow42-production.R
+docs/streamflow42-production.md

@@ -1,0 +1,7 @@
+source("R/wildfire-staging.R")
+validate_wildfire_trial()
+source("scripts/find-streamflow-test-node.R")
+node<-find_streamflow_test_node()
+for(f in c("tests/wildfire-model.cjs","tests/wildfire-explorer-controls.cjs"))if(system2(node,shQuote(f))!=0L)stop("Wildfire controller checks failed.")
+if(system2(node,c(shQuote("tests/wildfire-explorer-data.cjs"),shQuote(wildfire_trial_root())))!=0L)stop("Trial timeline counts differ from the viewer.")
+message("PASS: wildfire trial files, both archive years, shared controls and real-data timeline counts.")

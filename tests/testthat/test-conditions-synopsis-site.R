@@ -84,7 +84,7 @@ testthat::test_that("published comparisons use the prior successful snapshot eve
 
 testthat::test_that("all deploy paths stage and validate synopsis before upload and commit afterward", {
   deploy <- new.env(parent = globalenv())
-  sys.source(file.path(project_root, "scripts/deploy-site-s3.R"), envir = deploy)
+  source(file.path(project_root, "scripts/deploy-site-s3.R"), local = deploy)
   stages <- character()
   deploy$swc_deploy_stage_cached_sources("Rscript", "s3://fixture/watch-staging/", TRUE,
     .run = function(command, args, label) stages <<- c(stages, args[[1L]]))

@@ -1,0 +1,8 @@
+testthat::test_file("tests/testthat/test-streamflow-flood-context.R",stop_on_failure=TRUE)
+source("scripts/find-streamflow-test-node.R");node<-find_streamflow_test_node()
+for(f in c("flood-model.js","flood-context.js"))if(system2(node,c("--check",shQuote(file.path("scripts/streamflow-flood-assets",f))))!=0L)stop("Flood context browser syntax failed: ",f)
+if(system2(node,c("--check",shQuote("data/diagnostics/streamflow-flood-context/viewer/streamflow.js")))!=0L)stop("Linked local streamflow controller syntax failed.")
+if(system2(node,shQuote("tests/streamflow-flood-context.cjs"))!=0L)stop("Flood context controller safeguards failed.")
+source("R/streamflow-flood-context.R")
+validate_flood_context_viewer()
+message("PASS: flood-context source matching, units, timestamps, sealed files and local viewer. Nothing published.")

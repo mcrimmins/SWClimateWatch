@@ -1,0 +1,9 @@
+R/streamflow-pilot.R
+R/streamflow-network.R
+R/streamflow-expansion-daily.R
+tests/testthat/test-streamflow-metadata-repair.R
+scripts/test-streamflow-metadata-repair.R
+scripts/test-streamflow-metadata-repair-staging-env.R
+scripts/streamflow-metadata-repair-files.txt
+docs/streamflow-metadata-repair.md
+docs/streamflow-expansion-daily.md

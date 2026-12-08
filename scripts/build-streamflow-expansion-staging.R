@@ -1,0 +1,5 @@
+source("R/streamflow-expansion.R")
+args<-commandArgs(trailingOnly=TRUE)
+if(length(args)!=1L)stop("Supply the verified expansion package, or --cached.")
+if(args[[1]]!="--cached")import_streamflow_expansion(args[[1]])
+build_streamflow_expansion_trial()

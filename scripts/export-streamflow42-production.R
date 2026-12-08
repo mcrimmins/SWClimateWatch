@@ -1,0 +1,8 @@
+source("R/streamflow-expansion-daily.R")
+source("R/explorer-frame-sizing.R")
+source("R/streamflow-production-release.R")
+if(Sys.getenv("SWC_STREAMFLOW_NETWORK")!="expanded42")stop("Load the accepted expanded42 staging configuration first.")
+report<-read.csv("data/diagnostics/streamflow-flood-daily/workflow-status.csv",stringsAsFactors=FALSE)
+check_streamflow_expansion_daily(report$run_date)
+check_explorer_frame_assets()
+export_streamflow_production_seed()

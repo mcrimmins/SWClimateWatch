@@ -1,0 +1,142 @@
+wildfire_daily_test_root<-normalizePath(testthat::test_path("..",".."),winslash="/",mustWork=TRUE)
+withr::local_dir(wildfire_daily_test_root)
+source(file.path(wildfire_daily_test_root,"R/wildfire-daily.R"))
+testthat::test_that("daily cache policy preserves history and refreshes only eligible current inputs",{
+ now<-as.POSIXct("2026-11-30T14:00:00Z",format="%Y-%m-%dT%H:%M:%SZ",tz="UTC")
+ ctx<-wildfire_daily_context(TRUE,"wy2027",now=now)
+ ctx$case_id<-"wy2025";old<-list(fetched_utc="2025-01-01T00:00:00Z")
+ testthat::expect_true(ctx$policy("old",TRUE,old));testthat::expect_false(ctx$policy("missing",FALSE,NULL))
+ ctx$case_id<-"wy2027";testthat::expect_false(ctx$policy("active",TRUE,old));testthat::expect_false(ctx$policy("future",TRUE,list(fetched_utc="2099-01-01T00:00:00Z")));testthat::expect_true(ctx$policy("fresh",TRUE,list(fetched_utc="2026-11-30T13:00:00Z")))
+ retry<-wildfire_daily_context(TRUE,"wy2027",pending="retry",now=now);retry$case_id<-"wy2027"
+ testthat::expect_false(retry$policy("retry",TRUE,old));testthat::expect_false(retry$policy("other",TRUE,old))
+ retry$requests<-15L;testthat::expect_true(retry$policy("reserved",TRUE,old))
+ testthat::expect_true("reserved"%in%retry$pending)
+ testthat::expect_error(wildfire_daily_context(TRUE,"wy2027",max_requests=17L),"1-16")
+ testthat::expect_error(wildfire_daily_context(TRUE,"wy2027",max_requests=13.5),"integer")
+ testthat::expect_equal(ctx$max_requests,16L)
+})
+testthat::test_that("disabled or misconfigured wildfire cannot start an operational refresh",{
+ withr::local_envvar(c(SWC_WILDFIRE="false"));testthat::expect_identical(update_wildfire_daily(),list(status="DISABLED"))
+ withr::local_envvar(c(SWC_WILDFIRE="true",SWC_DAILY_CONNECTED="false"));testthat::expect_error(update_wildfire_daily(),"requires")
+})
+testthat::test_that("failed refreshes keep a verified snapshot and explicit retry state",{
+ withr::local_envvar(c(SWC_WILDFIRE="true",SWC_DAILY_CONNECTED="true",SWC_STREAMFLOW="true",SWC_STORM_REPORTS="true",SWC_NWS_HAZARDS="true",SWC_S3_DESTINATION="s3://cales-climate-reports/climate/watch-staging/",SWC_PRODUCTION_STATE_DIR="/home/crimmins/.local/state/swclimatewatch-staging",SWC_DAILY_CONNECTED_STAGING="false",SWC_DAILY_WY2025_STAGING="false",SWC_DAILY_ARCHIVE_STAGING="false"))
+ root<-tempfile("wildfire-daily-test-");dir.create(root);withr::defer(unlink(root,recursive=TRUE))
+ # A tiny verified source contains no fires. Zero reports remain a valid payload.
+ release<-file.path(root,"release");dir.create(release)
+ wildfire_json(list(pilot="swc-wildfire",schema_version=1L,cases=list(list(id="wy2027",start="2026-10-01",end_exclusive="2026-11-28",data="cases/x.json",geometry="cases/x-perimeters.json"))),file.path(release,"wildfire-data.json"))
+ dir.create(file.path(release,"cases"));wildfire_json(list(case="wy2027",incidents=list()),file.path(release,"cases/x.json"));wildfire_json(list(type="FeatureCollection",features=list()),file.path(release,"cases/x-perimeters.json"))
+ # Source validator also expects the static client assets.
+ wildfire_assets(release);wildfire_json(list(cutoff="2026-11-27",run_date="2026-11-28"),file.path(release,"daily-source.json"));wildfire_seal(release)
+ failed<-function()stop("simulated source timeout")
+ x<-update_wildfire_daily(as.Date("2026-11-30"),root=root,dates="2026-11-29",prepare=failed)
+ testthat::expect_equal(x$status,"PARTIAL");testthat::expect_equal(x$cutoff,"2026-11-27");testthat::expect_equal(x$requested_cutoff,"2026-11-29");testthat::expect_equal(x$retry_pending,1L)
+ testthat::expect_true(file.exists(file.path(root,"retry-pending.rds")))
+ empty<-file.path(root,"empty");x<-update_wildfire_daily(as.Date("2026-11-30"),root=empty,dates="2026-11-29",prepare=failed);testthat::expect_equal(x$status,"UNAVAILABLE")
+})
+testthat::test_that("verified bootstrap promotes atomically and standard pages include the accepted UI",{
+ withr::local_envvar(c(SWC_WILDFIRE="true",SWC_DAILY_CONNECTED="true",SWC_STREAMFLOW="true",SWC_STORM_REPORTS="true",SWC_NWS_HAZARDS="true",SWC_S3_DESTINATION="s3://cales-climate-reports/climate/watch-staging/",SWC_PRODUCTION_STATE_DIR="/home/crimmins/.local/state/swclimatewatch-staging",SWC_DAILY_CONNECTED_STAGING="false",SWC_DAILY_WY2025_STAGING="false",SWC_DAILY_ARCHIVE_STAGING="false"))
+ dates<-c("2025-07-04","2026-07-04","2026-10-01","2026-10-05");root<-tempfile("wildfire-operational-test-");dir.create(root);withr::defer(unlink(root,recursive=TRUE))
+ prior<-file.path(root,"seed");dir.create(prior);dir.create(file.path(prior,"cases"));cases<-wildfire_explorer_cases(dates)
+ catalog_cases<-lapply(seq_len(nrow(cases)),function(i){c<-as.list(cases[i,]);c$data<-paste0("cases/",c$id,".json");c$geometry<-paste0("cases/",c$id,"-perimeters.json");wildfire_json(list(case=c$id,incidents=list()),file.path(prior,c$data));wildfire_json(list(type="FeatureCollection",features=list()),file.path(prior,c$geometry));c})
+ wildfire_assets(prior);wildfire_json(list(pilot="swc-wildfire",schema_version=1L,cases=catalog_cases),file.path(prior,"wildfire-data.json"));wildfire_seal(prior)
+ state<-file.path(root,"state");dir.create(state);saveRDS("obsolete-date-key",file.path(state,"retry-pending.rds"));result<-update_wildfire_daily(as.Date("2026-11-30"),FALSE,root=state,dates=dates,prepare=function()list(directory=prior))
+ testthat::expect_equal(result$status,"READY");testthat::expect_equal(result$requests,0L);testthat::expect_length(readRDS(file.path(state,"retry-pending.rds")),0L)
+ old_root<-wildfire_daily_root;assign("wildfire_daily_root",function()state,envir=.GlobalEnv);withr::defer(assign("wildfire_daily_root",old_root,envir=.GlobalEnv))
+ output<-file.path(root,"connected");dir.create(output)
+ catalog<-list(latest="2026-10-05",months=list(list(kind="current",month="2026-10",water_year=2027L,dates=list("2026-10-01","2026-10-05"),viewer="current/index.html"),list(kind="archive",month="2025-07",water_year=2025L,dates=list("2025-07-04"),viewer="months/2025-07/index.html")))
+ wildfire_json(catalog,file.path(output,"connected-catalog.json"));writeLines('<html><head></head><body>Shell</body></html>',file.path(output,"index.html"))
+ client<-paste(readLines("scripts/daily-explorer-assets/explorer.js",warn=FALSE),collapse="\n")
+ for(f in c("current/index.html","months/2025-07/index.html")){
+  dir.create(dirname(file.path(output,f)),recursive=TRUE)
+  writeLines('<html><head><base href="../../"><script src="connected/explorer.swc-0123456789abcdef.js" defer></script></head><body><details id="streamflow-panel"></details><details id="storm-panel"></details><p id="storm-timeline-note"></p><div id="timeline" class="timeline"></div><p id="storm-timeline-detail"></p><details id="circulation-panel"></details></body></html>',file.path(output,f))
+  writeLines(client,file.path(output,dirname(f),"explorer.swc-0123456789abcdef.js"))
+ }
+ flow<-file.path(output,"streamflow");dir.create(flow)
+ wildfire_json(list(gauges=list(list(id="fixture",state="AZ",hydrograph="flow.json"))),file.path(flow,"streamflow-data.json"))
+ wildfire_json(list(rows=list(list(date="2026-10-05",history_supported=TRUE,cfs=100,p10=2,p90=50))),file.path(flow,"flow.json"))
+ changed<-stage_wildfire_connected(output);testthat::expect_true("index.html"%in%changed);testthat::expect_true("current/index.html"%in%changed)
+ testthat::expect_true("current/wildfire-centered.js"%in%changed);testthat::expect_true("timeline-ui/hazards-explorer.js"%in%changed)
+ testthat::expect_no_error(validate_wildfire_connected(dirname(output)))
+ before<-wildfire_hash(file.path(state,"release/release.json"))
+ bad<-update_wildfire_daily(as.Date("2026-11-30"),FALSE,root=state,dates="2026-11-29",prepare=function()list(directory=prior))
+ testthat::expect_equal(bad$status,"PARTIAL");testthat::expect_equal(bad$cutoff,"2026-10-05");testthat::expect_identical(wildfire_hash(file.path(state,"release/release.json")),before)
+})
+testthat::test_that("exhausted budget retains valid zero counts and queues missing inputs without a request",{
+ root<-tempfile("wildfire-budget-test-");dir.create(root);withr::defer(unlink(root,recursive=TRUE));withr::local_dir(root)
+ ctx<-wildfire_daily_context(TRUE,"wy2027");ctx$case_id<-"wy2027";ctx$requests<-16L
+ req<-httr2::req_url_query(httr2::request("https://example.invalid/query"),f="json",where="fixture")
+ key<-digest::digest(req$url,algo="sha256",serialize=FALSE);dir.create("data/raw/wildfire-pilot",recursive=TRUE)
+ path<-paste0("data/raw/wildfire-pilot/",key,".json");writeLines('{"count":0}',path)
+ saveRDS(list(url=req$url,sha256=wildfire_hash(path),fetched_utc="2025-01-01T00:00:00Z"),paste0(path,".rds"))
+ x<-wildfire_get("https://example.invalid/query",list(where="fixture"),ctx)
+ testthat::expect_identical(x$count,0L);testthat::expect_equal(ctx$requests,16L);testthat::expect_true(key%in%ctx$pending)
+ testthat::expect_error(wildfire_get("https://example.invalid/query",list(where="missing"),ctx),"budget")
+ testthat::expect_length(ctx$pending,2L);testthat::expect_equal(ctx$requests,16L)
+})
+testthat::test_that("thirteen stale queries refresh together across daily boundaries and an old retry queue",{
+ root<-tempfile("wildfire-13-query-test-");dir.create(root);withr::defer(unlink(root,recursive=TRUE));withr::local_dir(root)
+ now<-as.POSIXct("2026-12-06T15:15:00Z",format="%Y-%m-%dT%H:%M:%SZ",tz="UTC")
+ original_utc<-wildfire_utc
+ assign("wildfire_utc",function(x=now)original_utc(x),envir=.GlobalEnv)
+ withr::defer(assign("wildfire_utc",original_utc,envir=.GlobalEnv))
+ calls<-character()
+ testthat::local_mocked_bindings(req_perform=function(req,...){
+  calls<<-c(calls,req$url)
+  httr2::response(url=req$url,body=charToRaw('{"count":0}'))
+ },.package="httr2")
+ url<-"https://example.invalid/query"
+ dir.create("data/raw/wildfire-pilot",recursive=TRUE)
+ seed<-function(i){
+  params<-list(where=paste0("fixture-",i));req<-httr2::req_url_query(httr2::request(url),f="json",where=params$where)
+  key<-digest::digest(req$url,algo="sha256",serialize=FALSE)
+  path<-file.path("data/raw/wildfire-pilot",paste0(key,".json"))
+  writeLines('{"count":0}',path)
+  saveRDS(list(url=req$url,sha256=wildfire_hash(path),fetched_utc=original_utc(now-86400)),paste0(path,".rds"))
+  key
+ }
+ keys<-vapply(1:13,seed,character(1))
+ traverse<-function(ctx){ctx$case_id<-"wy2027";for(i in 1:13)wildfire_get(url,list(where=paste0("fixture-",i)),ctx)}
+ old<-wildfire_daily_context(TRUE,"wy2027",now=now,max_requests=12L)
+ traverse(old)
+ testthat::expect_equal(old$requests,12L);testthat::expect_identical(old$pending,keys[13])
+ # All inputs are stale again on the following scheduled day, including the
+ # twelve inputs that were successfully fetched during the partial run.
+ now<-now+86400;calls<-character()
+ fixed<-wildfire_daily_context(TRUE,"wy2027",pending=old$pending,now=now)
+ traverse(fixed)
+ testthat::expect_equal(fixed$requests,13L);testthat::expect_length(calls,13L)
+ testthat::expect_length(fixed$pending,0L)
+ testthat::expect_identical(fixed$seen,keys)
+ # Another ordinary next-day run also completes: this is not a warm-cache-only fix.
+ now<-now+86400;calls<-character()
+ next_day<-wildfire_daily_context(TRUE,"wy2027",now=now);traverse(next_day)
+ testthat::expect_equal(next_day$requests,13L);testthat::expect_length(next_day$pending,0L)
+ # Same-day valid cache reuse and historical windows do not spend new requests.
+ calls<-character();warm<-wildfire_daily_context(TRUE,"wy2027",now=now);traverse(warm)
+ testthat::expect_equal(warm$requests,0L);testthat::expect_length(calls,0L)
+ offline<-wildfire_daily_context(FALSE,"wy2027",now=now+86400);traverse(offline)
+ testthat::expect_equal(offline$requests,0L);testthat::expect_length(calls,0L)
+})
+
+testthat::test_that("daily acceptance uses the same bounded allowance and retains strict freshness gates",{
+ row<-data.frame(status="READY",mode="live",run_date="2026-12-06",requests=13L,retry_pending=0L)
+ testthat::expect_true(validate_wildfire_daily_status(row,"2026-12-06"))
+ row$requests<-16L;testthat::expect_true(validate_wildfire_daily_status(row,"2026-12-06"))
+ row$requests<-17L;testthat::expect_error(validate_wildfire_daily_status(row,"2026-12-06"),"16-request")
+ row$requests<-13L;row$status<-"PARTIAL";testthat::expect_error(validate_wildfire_daily_status(row,"2026-12-06"),"READY")
+ row$status<-"READY";row$retry_pending<-1L;testthat::expect_error(validate_wildfire_daily_status(row,"2026-12-06"),"READY")
+ row$retry_pending<-0L;row$mode<-"cache";testthat::expect_error(validate_wildfire_daily_status(row,"2026-12-06"),"READY")
+ row$mode<-"live";testthat::expect_error(validate_wildfire_daily_status(row,"2026-12-07"),"READY")
+ row$requests<-NA_real_;testthat::expect_error(validate_wildfire_daily_status(row,"2026-12-06"),"READY")
+})
+
+testthat::test_that("a fresh checker process loads all connected navigation helpers",{
+ checker<-parse("scripts/check-wildfire-daily.R")
+ script<-tempfile(fileext=".R");withr::defer(unlink(script))
+ prefix<-vapply(checker[1:2],function(x)paste(deparse(x),collapse="\n"),character(1))
+ writeLines(c(prefix,'source("R/daily-explorer-connected-staging.R")','stopifnot(is.function(connected_explorer_catalog), is.function(connected_static_catalog), is.function(validate_connected_static))','cat("CHECKER_LOADER_PASS\\n")'),script)
+ executable<-file.path(R.home("bin"),if(.Platform$OS.type=="windows")"Rscript.exe"else"Rscript")
+ output<-system2(executable,shQuote(script),stdout=TRUE,stderr=TRUE)
+ testthat::expect_null(attr(output,"status"));testthat::expect_true(any(grepl("CHECKER_LOADER_PASS",output,fixed=TRUE)))
+})

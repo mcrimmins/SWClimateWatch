@@ -1,0 +1,32 @@
+const assert=require('node:assert/strict');
+const M=require('../scripts/streamflow-flood-assets/flood-model.js');
+const now=Date.parse('2026-11-28T12:00:00Z');
+const gauge=()=>({match:'MATCHED',stale_reference:false,observed_usable:true,observed_time:'2026-11-28T11:00:00Z',stage_ft:4,flow_cfs:1000,
+  stage_thresholds_ordered:true,flow_thresholds_ordered:false,
+  thresholds:[{category:'action',stage_ft:3},{category:'minor',stage_ft:5},{category:'moderate',stage_ft:8},{category:'major',stage_ft:10}]});
+assert.equal(M.classification(gauge(),now),'Action threshold reached');
+for(const [stage,label]of [[0,'Below minor flood threshold'],[5,'Minor flood threshold reached'],[8,'Moderate flood threshold reached'],[10,'Major flood threshold reached']])assert.equal(M.classification({...gauge(),stage_ft:stage},now),label);
+assert.equal(M.classification({...gauge(),stage_ft:null},now),'Threshold comparison unavailable','Discharge cannot be compared to stage thresholds');
+assert.equal(M.classification({...gauge(),stage_ft:-9999},now),'Threshold comparison unavailable');
+assert.equal(M.classification({...gauge(),stale_reference:true},now),'Not assessed');
+assert.equal(M.classification({...gauge(),observed_usable:false},now),'Not assessed');
+assert.equal(M.classification({...gauge(),observed_time:'2026-11-27T00:00:00Z'},now),'Not assessed');
+assert.equal(M.classification({...gauge(),observed_time:'2026-11-29T00:00:00Z'},now),'Not assessed');
+assert.equal(M.classification({...gauge(),forecast:{stage_ft:100,category:'major'}},now),'Action threshold reached','Forecasts must not affect observed comparison');
+assert.equal(M.classification({...gauge(),stage_thresholds_ordered:false},now),'Threshold comparison unavailable');
+assert.equal(M.classification({...gauge(),thresholds:[{category:'action',stage_ft:3}]},now),'Threshold comparison unavailable','Missing minor threshold is not evidence of no flooding');
+assert.equal(M.classification({...gauge(),stage_ft:null,flow_thresholds_ordered:true,thresholds:[{category:'minor',flow_cfs:1000},{category:'major',flow_cfs:2000}]},now),'Minor flood threshold reached');
+assert.equal(M.valid(0),true);assert.equal(M.valid(-1.2),true);assert.equal(M.valid(null),false);
+assert.deepEqual(M.dischargeReferences(gauge()),[],'Stage-only references must never enter the cfs hydrograph');
+const references={...gauge(),flow_thresholds_ordered:true,thresholds:[{category:'action',flow_cfs:100},{category:'minor',flow_cfs:100},{category:'moderate',flow_cfs:200},{category:'major',flow_cfs:null}]};
+const levels=M.dischargeReferences(references);
+assert.equal(levels.length,2,'Equal reference levels share one line and label');
+assert.equal(levels[0].flow_cfs,100);assert.equal(levels[0].label,'Action / Minor flood');
+assert.equal(M.dischargeReferences({...references,stale_reference:true}).length,0);
+assert.equal(M.dischargeReferences({...references,match:'OUT_OF_SERVICE'}).length,0);
+assert.equal(M.dischargeReferences({...references,flow_thresholds_ordered:false}).length,0);
+assert.equal(M.referenceMode('2026-11-27','2026-11-27'),'current');
+assert.equal(M.referenceMode('2026-11-26','2026-11-27'),'historical');
+assert.equal(M.referenceMode('2025-07-01','2026-11-27',false),'unavailable');
+assert.equal(M.referenceMode('2026-11-28','2026-11-27'),'unavailable');
+console.log('PASS: observed-only flood comparisons, exact boundaries, stage/flow separation, stale/future guards and missing-threshold handling.');

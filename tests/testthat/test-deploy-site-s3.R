@@ -1,5 +1,14 @@
 source(file.path(project_root, "scripts", "deploy-site-s3.R"), local = TRUE)
 
+testthat::test_that("earlier-year archive validation runs before any publication upload", {
+  lines <- readLines(file.path(project_root, "scripts/deploy-site-s3.R"))
+  check <- grep('"scripts/check-historic-monthly-backfill-publication.R"', lines, fixed = TRUE)
+  upload <- grep('"Upload stable map links"', lines, fixed = TRUE)
+  testthat::expect_length(check, 1L)
+  testthat::expect_length(upload, 1L)
+  testthat::expect_true(check < upload)
+})
+
 testthat::test_that("deployment requires an explicit dedicated S3 prefix", {
   destination <- "s3://cales-climate-reports/climate/sw-climate-watch/"
   testthat::expect_equal(swc_deploy_destination(destination), destination)
@@ -60,7 +69,7 @@ testthat::test_that("stable images are uploaded separately with short caching an
   testthat::expect_true(any(grepl("public,max-age=300,must-revalidate",args,fixed=TRUE)))
   testthat::expect_true(any(grepl("s3://bucket/climate/watch/maps/latest/",args,fixed=TRUE)))
   script<-readLines(file.path(project_root,"scripts/deploy-site-s3.R"))
-  create<-grep("map_hotlinks <- stage_map_hotlinks",script,fixed=TRUE)
+  create<-grep('map_hotlinks <- swc_timing_run("Stage stable map links"',script,fixed=TRUE)
   optional<-grep("extra_validation(output_dir)",script,fixed=TRUE)
   upload<-grep("Upload stable map links",script,fixed=TRUE)
   testthat::expect_true(optional<create&&create<upload)

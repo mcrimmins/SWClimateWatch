@@ -10,6 +10,26 @@ source(file.path("scripts", "load-daily-publish.R"))
 
 swc_site_publish_started <- Sys.time()
 swc_site_destination <- swc_daily_publish_destination()
+if(tolower(Sys.getenv("SWC_DAILY_WY2025_STAGING"))=="true") {
+  source("R/daily-explorer-wy2025-staging.R")
+  wy2025_staging_guard(swc_site_destination)
+}
+if(tolower(Sys.getenv("SWC_DAILY_ARCHIVE_STAGING"))=="true") {
+  source("R/daily-explorer-archive-staging.R")
+  daily_archive_staging_guard()
+}
+if(tolower(Sys.getenv("SWC_NWS_HAZARDS"))=="true") {
+  source("R/nws-hazards-daily.R")
+  nws_hazards_daily_guard()
+}
+if(tolower(Sys.getenv("SWC_NWS_HAZARDS_STAGING"))=="true") {
+  source("R/nws-hazards-staging.R")
+  nws_hazards_staging_guard()
+}
+if(tolower(Sys.getenv("SWC_STORM_REPORTS_STAGING"))=="true") {
+  source("R/storm-reports-staging.R")
+  storm_reports_staging_guard()
+}
 swc_site_weather_expected <- swc_daily_publish_weather_expected()
 swc_site_weather_report <- NULL
 swc_site_weather_valid <- TRUE
@@ -24,6 +44,16 @@ swc_publish_result <- tryCatch({
     delete = FALSE,
     render = TRUE,
     extra_validation = function(output_dir) {
+      if(tolower(Sys.getenv("SWC_STORM_REPORTS"))=="true") {
+        source("R/storm-reports-daily.R",local=TRUE)
+        validate_storm_reports_daily(output_dir)
+      }
+      if(tolower(Sys.getenv("SWC_STORM_REPORTS_STAGING"))=="true") {
+        source("R/storm-reports-staging.R",local=TRUE)
+        storm_reports_staging_guard()
+        validate_storm_reports_publication("site/daily-explorer")
+        validate_storm_reports_publication(file.path(output_dir,"daily-explorer"))
+      }
       swc_daily_publish_validate_snow(output_dir)
       swc_daily_publish_validate_stations(output_dir)
       assessment <- swc_daily_publish_validate_weather(output_dir,
@@ -31,6 +61,16 @@ swc_publish_result <- tryCatch({
         report_dir=file.path("data","diagnostics","weather-publication-status"))
       swc_site_weather_valid <<- isTRUE(assessment)
       swc_site_weather_report <<- attr(assessment,"weather_report")
+      if(tolower(Sys.getenv("SWC_NWS_HAZARDS"))=="true") {
+        source("R/nws-hazards-daily.R",local=TRUE)
+        validate_nws_hazards_daily(output_dir)
+      }
+      if(tolower(Sys.getenv("SWC_NWS_HAZARDS_STAGING"))=="true") {
+        source("R/nws-hazards-staging.R",local=TRUE)
+        nws_hazards_staging_guard()
+        validate_nws_hazards_publication("site/daily-explorer")
+        validate_nws_hazards_publication(file.path(output_dir,"daily-explorer"))
+      }
     }
   )
   result$elapsed_seconds <- round(as.numeric(difftime(

@@ -1,0 +1,17 @@
+R/streamflow-roster.R
+R/streamflow-expansion-daily.R
+R/streamflow-daily.R
+R/streamflow-flood-daily.R
+scripts/production.env.example
+scripts/seed-streamflow-expansion-daily.R
+scripts/check-streamflow-expansion-daily.R
+scripts/check-streamflow-flood-daily.R
+scripts/test-streamflow-expansion-daily.R
+scripts/test-streamflow-expansion-daily-staging.sh
+scripts/streamflow-expansion-settings.sh
+tests/test-streamflow-expansion-settings.sh
+scripts/streamflow-expansion-daily-files.txt
+tests/testthat/test-streamflow-expansion-daily.R
+tests/testthat/test-streamflow-daily.R
+tests/testthat/test-streamflow-flood-daily.R
+docs/streamflow-expansion-daily.md
