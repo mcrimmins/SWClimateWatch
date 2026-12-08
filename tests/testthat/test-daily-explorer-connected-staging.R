@@ -8,7 +8,7 @@ testthat::test_that("connected staging rejects production before reading or writ
     SWC_PRODUCTION_STATE_DIR="/home/crimmins/.local/state/swclimatewatch"))
   testthat::expect_error(stage_connected_trial(),"exact staging")
   testthat::expect_error(stage_wy2026_trial(),"exact staging")
-  e<-new.env(parent=globalenv());sys.source("scripts/deploy-site-s3.R",envir=e)
+  e<-new.env(parent=globalenv());source("scripts/deploy-site-s3.R",local=e)
   testthat::expect_error(e$deploy_swc_site("s3://cales-climate-reports/climate/watch/"),"exact staging")
   withr::local_envvar(c(SWC_S3_DESTINATION="s3://cales-climate-reports/climate/watch-staging/",
     SWC_PRODUCTION_STATE_DIR="/home/crimmins/.local/state/swclimatewatch-staging"))

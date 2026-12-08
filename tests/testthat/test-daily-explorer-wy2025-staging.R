@@ -17,7 +17,7 @@ testthat::test_that("publication and daily entry points reject an explicit produ
   withr::local_envvar(c(SWC_DAILY_WY2025_STAGING="true",SWC_DAILY_ARCHIVE_STAGING="",
     SWC_S3_DESTINATION="s3://cales-climate-reports/climate/watch-staging/",
     SWC_PRODUCTION_STATE_DIR="/home/crimmins/.local/state/swclimatewatch-staging"))
-  e<-new.env(parent=globalenv());sys.source("scripts/deploy-site-s3.R",envir=e)
+  e<-new.env(parent=globalenv());source("scripts/deploy-site-s3.R",local=e)
   testthat::expect_error(e$deploy_swc_site("s3://cales-climate-reports/climate/watch/"),"exact staging")
   source("R/daily-publish.R",local=e)
   testthat::expect_error(e$run_swc_daily_publish(destination="s3://cales-climate-reports/climate/watch/",

@@ -113,7 +113,8 @@ testthat::test_that("daily runner refreshes reports before publication and repor
     publish=function(dry_run){calls<<-c(calls,"publish");list()})
   testthat::expect_equal(result$status,"PREVIEW")
   testthat::expect_true(match("weather",calls)<match("reports",calls))
-  testthat::expect_true(match("reports",calls)<match("fingerprint",calls))
+  # Forced previews skip comparison hashing and cannot write a success marker.
+  testthat::expect_false("fingerprint"%in%calls)
   testthat::expect_true(match("reports",calls)<match("publish",calls))
   testthat::expect_equal(result$storm_reports$requests,1)
   testthat::expect_true(any(grepl("Storm reports: PARTIAL",result$summary_lines,fixed=TRUE)))

@@ -3,6 +3,8 @@ for (file in c("prism-monthly", "prism-monthly-temperature", "historic-monthly-p
   source(file.path(project_root, "R", paste0(file, ".R")))
 
 testthat::test_that("backfill spans all 86 earlier years and never admits existing-year targets", {
+  withr::local_dir(project_root)
+  dir.create("data/diagnostics", recursive = TRUE, showWarnings = FALSE)
   years <- historic_monthly_backfill_years()
   testthat::expect_identical(years, 1896L:1981L)
   testthat::expect_equal(length(years) * historic_monthly_products_per_year(), 1806L)

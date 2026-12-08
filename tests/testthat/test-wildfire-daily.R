@@ -1,4 +1,6 @@
-withr::local_dir(normalizePath("../.."))
+wildfire_daily_test_root<-normalizePath(testthat::test_path("..",".."),winslash="/",mustWork=TRUE)
+withr::local_dir(wildfire_daily_test_root)
+source(file.path(wildfire_daily_test_root,"R/wildfire-daily.R"))
 testthat::test_that("daily cache policy preserves history and refreshes only eligible current inputs",{
  now<-as.POSIXct("2026-11-30T14:00:00Z",format="%Y-%m-%dT%H:%M:%SZ",tz="UTC")
  ctx<-wildfire_daily_context(TRUE,"wy2027",now=now)

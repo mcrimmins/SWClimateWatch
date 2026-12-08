@@ -118,7 +118,7 @@ testthat::test_that("daily and deploy guards reject wrong states before any work
   withr::local_dir(connected_pub_root)
   withr::local_envvar(c(SWC_DAILY_CONNECTED="true",SWC_DAILY_CONNECTED_STAGING="",SWC_DAILY_WY2025_STAGING="",SWC_DAILY_ARCHIVE_STAGING="",
     SWC_PRODUCTION_STATE_DIR="/home/crimmins/.local/state/swclimatewatch-staging"))
-  e<-new.env(parent=globalenv());sys.source("scripts/deploy-site-s3.R",envir=e)
+  e<-new.env(parent=globalenv());source("scripts/deploy-site-s3.R",local=e)
   testthat::expect_error(e$deploy_swc_site("s3://cales-climate-reports/climate/watch/"),"matching dedicated")
   source("R/daily-publish.R",local=e)
   testthat::expect_error(e$run_swc_daily_publish(destination="s3://cales-climate-reports/climate/watch/",prism_update=function(...)stop("NO WORK")),"matching dedicated")
