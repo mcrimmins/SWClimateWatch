@@ -1,0 +1,5 @@
+source("scripts/validate-synopsis-impacts-integration.R")
+directory<-normalizePath(getOption("swc.synopsis.integration.output","data/diagnostics/synopsis-impacts-integration"),winslash="/",mustWork=TRUE)
+url<-paste0("file:///",utils::URLencode(file.path(directory,"index.html")))
+if(interactive())utils::browseURL(url)
+message("Combined local synopsis review: ",url)

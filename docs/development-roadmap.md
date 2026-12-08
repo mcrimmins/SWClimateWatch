@@ -1,6 +1,6 @@
 # Development roadmap
 
-Planning review: December 7, 2026. This is the consolidated backlog, not a
+Planning review: December 8, 2026. This is the consolidated backlog, not a
 commitment to enable every candidate product. No production settings change
 when this document is edited.
 
@@ -2101,6 +2101,45 @@ The current scope includes supported seasonal snow context and direct dated
 evidence for quantitative selected bullets. AI synthesis remains deferred.
 
 ### December 5 request: Daily Explorer extremes and impacts
+
+December 8 local increment: a standalone cached evidence/template pilot now
+compares an active seven-day storm-report window with a lower-report winter
+window. It selects at most three attributed highlights, retains unselected
+candidates and formatted supporting tables, and shows report/hazard coverage,
+eligible endpoint/gauge-day flow populations and dated wildfire snapshots.
+Input/output checksums and fact/selection replay precede local preview. No new
+source requests, live synopsis changes, daily dependencies or publication are
+enabled. User layout/wording review and staging integration remain pending.
+See [local build, validation and preview](conditions-synopsis-impacts-pilot.md).
+
+The user accepted that evidence pilot locally. The next local review now adds
+its highlights to a separate copy of the existing climate synopsis, preserving
+precipitation/temperature/water-year sections and snow guidance. Matching-cutoff
+pages retain the climate-only baseline and supporting evidence; an additional
+latest cached climate snapshot allows snow-season review with explicit shorter
+impact coverage. No staging, live synopsis or daily-workflow change is enabled.
+See [combined local preview](conditions-synopsis-impacts-integration.md).
+
+The user accepted the combined layout and requested links to the last seven
+daily synopses. The local preview now saves self-contained dated reconstructions
+with support/evidence copies, verifies and reuses them on later builds, and
+shows seven consecutive data dates with explicit gaps. Saved local history is
+not relabelled as previously published output. Staging integration must retain
+actual daily snapshots after successful publication, recording both publication
+date and data cutoff; that operational wiring remains unimplemented.
+
+The user accepted the local history and selected an isolated staging trial.
+A portable browser bundle, checksum/type/path-verified import and guarded
+staging-only upload are prepared. The trial reuses the accepted laptop dates
+and evidence without transferring operational source caches or rebuilding on
+the VM. Standard synopsis, automatic history capture and production remain
+unchanged; VM visual acceptance is pending. See
+[staging commands and transfer files](conditions-synopsis-impacts-staging.md).
+
+Repository checkpoint: PR #2 merged into `main` at `4efcdab`; the laptop is
+aligned and unfinished earlier work is preserved in a stash. This merge did not
+change the VM checkouts or production settings. The closed efficiency effort,
+deferred IVT experiment and paused cleanup remain separate from this pilot.
 
 Enhance the synopsis by drawing on the newer Daily Explorer sources, connecting
 notable weather/climate extremes with documented impacts and directing readers
