@@ -893,7 +893,13 @@ run_swc_daily_publish <- function(
       stop("Interactive Maps refresh failed; publication stopped.")
     stage <- "site publication"
     previous <- swc_daily_publish_read_marker(marker_path)
-    publication_required <- isTRUE(force_publish) ||
+    synopsis_due<-FALSE
+    if(identical(tolower(Sys.getenv("SWC_SYNOPSIS_IMPACTS","false")),"true")) {
+      synopsis_context<-new.env(parent=globalenv())
+      source(file.path(dirname(swc_daily_publish_deploy_script()),"..","R","conditions-synopsis-impacts-daily.R"),local=synopsis_context)
+      synopsis_due<-synopsis_context$synopsis_daily_due(destination,today)
+    }
+    publication_required <- isTRUE(force_publish) || isTRUE(synopsis_due) ||
       (is.list(wildfire) && wildfire$status %in% c("READY","PARTIAL")) ||
       (is.list(streamflow) && streamflow$status %in% c("READY","PARTIAL")) || is.null(previous)
     if (publication_required) {

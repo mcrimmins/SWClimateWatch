@@ -15,3 +15,4 @@ scripts/production.env.example text eol=lf
 
 scripts/test-wildfire-daily-staging.sh text eol=lf
 scripts/test-synopsis-impacts-staging.sh text eol=lf
+scripts/test-synopsis-impacts-daily-staging.sh text eol=lf

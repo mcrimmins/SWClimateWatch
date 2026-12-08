@@ -1,0 +1,13 @@
+.gitattributes
+R/conditions-synopsis-site.R
+R/conditions-synopsis-impacts-daily.R
+R/daily-publish.R
+docs/development-roadmap.md
+docs/conditions-synopsis-impacts-daily.md
+scripts/check-synopsis-impacts-daily.R
+scripts/test-synopsis-impacts-daily.R
+scripts/test-synopsis-impacts-daily-staging.sh
+scripts/synopsis-impacts-daily-files.txt
+scripts/test-update-cycle-timing.R
+scripts/test-update-cycle-timing-staging-env.R
+tests/testthat/test-conditions-synopsis-impacts-daily.R

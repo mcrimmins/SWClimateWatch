@@ -12,14 +12,23 @@ synopsis_site_context <- function(root) {
     sys.source(file.path(root, "R", file), envir = context)
   context
 }
+synopsis_site_daily_context <- function(root) {
+  context<-new.env(parent=globalenv())
+  source(file.path(root,"R/conditions-synopsis-impacts-daily.R"),local=context)
+  context
+}
 
 stage_conditions_synopsis <- function(root = ".", destination = "local-preview", today = Sys.Date(), builder = NULL,
-    context_loader = synopsis_site_context) {
+    context_loader = synopsis_site_context,impact_builder=NULL,daily_context_loader=synopsis_site_daily_context) {
+  impacts_enabled<-identical(tolower(Sys.getenv("SWC_SYNOPSIS_IMPACTS","false")),"true")
+  daily<-if(impacts_enabled)daily_context_loader(root)else NULL
+  if(impacts_enabled)daily$synopsis_daily_guard(destination)
   paths <- synopsis_publication_paths(destination, root)
   dir.create(paths$directory, recursive = TRUE, showWarnings = FALSE)
   context <- context_loader(root)
   if (is.null(builder)) builder <- function() context$build_conditions_synopsis_evidence(root = root, today = today)
   prior <- if (file.exists(paths$success)) tryCatch(readRDS(paths$success), error = function(e) NULL) else NULL
+  if(impacts_enabled&&file.exists(paths$success)&&is.null(prior))stop("Cannot read successful synopsis/history state; restore the verified state before publishing.")
   status <- "READY"; note <- ""; date <- NA_character_; evidence <- NULL; draft <- NULL
   tryCatch({
     evidence <- builder(); date <- evidence$snapshot_date
@@ -60,6 +69,19 @@ stage_conditions_synopsis <- function(root = ".", destination = "local-preview",
       support_base <- paste0("synopsis-evidence/",key,"/")
     }
   }
+  impact_result<-NULL;impact_url<-""
+  if(status=="READY"&&impacts_enabled) {
+    impact_result<-if(is.null(impact_builder))daily$synopsis_daily_case(date,root)else impact_builder(date,root)
+    stopifnot(identical(impact_result$case$window$date,date),impact_result$case$window$days==7L,impact_result$requests==0L)
+    message(sprintf("Synopsis impacts: %s; %d highlights; 0 source requests (%.2fs).",impact_result$case$status,length(impact_result$case$selected),impact_result$seconds))
+    impact_key<-paste0(date,"-",substr(digest::digest(impact_result$case,algo="sha256"),1L,16L))
+    impact_relative<-paste0("synopsis-evidence/impacts/",impact_key)
+    target<-file.path(root,"site",impact_relative)
+    daily$synopsis_daily_impact_support(impact_result$case,target,site_base)
+    impact_files<-file.path(impact_relative,c("index.html","evidence.json","build-summary.csv"))
+    support_manifest<-rbind(support_manifest,daily$synopsis_daily_files(root,impact_files))
+    impact_url<-paste0(site_base,impact_relative,"/index.html")
+  }
   for(i in seq_along(draft$blocks)) if(!is.null(draft$blocks[[i]]$support_link))
     draft$blocks[[i]]$links <- c(paste0(support_base,basename(draft$blocks[[i]]$support_link)),draft$blocks[[i]]$links)
   escape <- context$synopsis_escape_html
@@ -76,23 +98,48 @@ stage_conditions_synopsis <- function(root = ".", destination = "local-preview",
         if (length(b$links)) paste0('<br><small>', paste0('<a href="',site_base, escape(b$links), '">',
           ifelse(grepl('synopsis-evidence/',b$links,fixed=TRUE),'Evidence and matching dates',ifelse(grepl('station-conditions', b$links), 'Station Conditions', 'Related map')), '</a>', collapse = ' \u00b7 '), '</small>') else '', '</li>'), character(1)), '</ul>')
     }
+    if(impacts_enabled)content<-c(content,daily$synopsis_daily_impact_fragment(impact_result$case,impact_url))
     details <- jsonlite::read_json(file.path(paths$directory, "draft/draft-evidence.json"))
     limits <- unlist(details$limitations)
     limits <- sub("Public links may display a newer date than this local draft.", "Supporting products may use a newer observation date than this synopsis cutoff.", limits, fixed = TRUE)
-    content <- c(content, '<p><a href="https://cales.arizona.edu/climate/watch/pages/current-snow.html">Current Snow: latest SWE and snowpack changes</a></p>',
+    content <- c(content, paste0('<p><a href="',site_base,'pages/current-snow.html">Current Snow: latest SWE and snowpack changes</a></p>'),
       '<details><summary>Reading this synopsis</summary><ul>', paste0('<li>', escape(limits), '</li>'), '</ul></details>')
   } else content <- c(content, '<p class="synopsis-waiting"><strong>Synopsis temporarily unavailable.</strong> The current inputs did not pass the evidence checks. Use the Maps tab and individual products for the latest verified conditions.</p>')
   content <- c(content, '</section>')
+  history_entry<-NULL
+  if(status=="READY"&&impacts_enabled) {
+    current_support<-support_manifest
+    edition<-as.character(today)
+    key<-paste0(edition,"-",substr(digest::digest(list(content,edition),algo="sha256"),1L,16L))
+    relative<-paste0("synopsis-evidence/daily/",key,"/index.html")
+    target<-file.path(root,"site",relative);dir.create(dirname(target),recursive=TRUE,showWarnings=FALSE)
+    html<-c('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Daily conditions synopsis</title>',
+      '<style>body{font:17px/1.6 system-ui;color:#26383f;margin:2rem auto;padding:0 1rem;max-width:1050px}a{color:#08718b}li{margin:12px 0}</style>',
+      paste0('<p data-synopsis-publication="true" data-edition-date="',edition,'" data-cutoff="',date,'">Daily synopsis edition ',edition,
+        '. Data through ',date,'. <a href="',site_base,'pages/synopsis.html">Current synopsis</a></p>'),content,'</html>')
+    writeLines(html,target,useBytes=TRUE)
+    history_entry<-list(id=key,publication_date=edition,edition_date=edition,snapshot_date=date,path=relative,
+      files=rbind(current_support,daily$synopsis_daily_files(root,relative)))
+    catalog<-daily$synopsis_daily_catalog(prior)
+    catalog<-Filter(function(e)e$publication_date>=as.character(as.Date(today)-6L)&&e$publication_date<=edition,catalog)
+    manifests<-lapply(catalog,`[[`,"files")
+    support_manifest<-do.call(rbind,c(list(history_entry$files),manifests))
+    support_manifest<-support_manifest[!duplicated(support_manifest$path),,drop=FALSE]
+    content<-c(head(content,-1L),daily$synopsis_daily_menu(catalog,today,site_base,history_entry),tail(content,1L))
+  }
   pages <- file.path(root, "site/pages"); dir.create(pages, recursive = TRUE, showWarnings = FALSE)
   writeLines(c('```{=html}', content, '```'), file.path(pages, "_synopsis-content.qmd"), useBytes = TRUE)
   writeLines(c('---', 'title: "Conditions synopsis"', 'toc: false', '---', '',
     '[Home dashboard](../index.qmd)', '', '{{< include _synopsis-content.qmd >}}'), file.path(pages, "synopsis.qmd"), useBytes = TRUE)
   payload <- list(status = status, date = date, destination = destination, note = note,
+    impacts_enabled=impacts_enabled,impact=impact_result,history_entry=history_entry,history_prior=if(impacts_enabled)daily$synopsis_daily_catalog(prior)else NULL,
     support_manifest=support_manifest,
     fragment_md5 = unname(tools::md5sum(file.path(pages, "_synopsis-content.qmd"))))
   if (status == "READY") {
     snapshot <- context$synopsis_comparison_context(evidence, NULL)$state$latest
     payload$snapshot <- list(kind = "successful_publication", latest = snapshot)
+    # Disabling an optional panel must not erase an existing successful history.
+    if(!is.null(prior$history_catalog))payload$snapshot$history_catalog<-prior$history_catalog
   }
   saveRDS(payload, paths$pending)
   utils::write.csv(data.frame(status = status, date = date, note = note), file.path(paths$directory, "status.csv"), row.names = FALSE, na = "")
@@ -113,6 +160,11 @@ validate_conditions_synopsis_publication <- function(output_dir, destination, ro
     if(!all(file.exists(paths))||!identical(unname(tools::md5sum(paths)),support$md5))
       stop("Rendered synopsis supporting evidence is missing or changed; S3 sync stopped.")
   }
+  if(isTRUE(payload$impacts_enabled)&&payload$status=="READY") {
+    inputs<-payload$impact$inputs
+    if(nrow(inputs)&&(!all(file.exists(inputs$path))||!identical(unname(tools::md5sum(inputs$path)),inputs$md5)))
+      stop("Synopsis impact inputs changed after staging; S3 sync stopped.")
+  }
   for (file in c("index.html", "pages/synopsis.html")) {
     path <- file.path(output_dir, file)
     if (!file.exists(path)) stop("Rendered synopsis/home page is missing; S3 sync stopped.")
@@ -126,6 +178,12 @@ validate_conditions_synopsis_publication <- function(output_dir, destination, ro
       stop("Development/AI synopsis content reached rendered output; S3 sync stopped.")
     if (payload$status == "READY" && !all(vapply(c("Past 7 days", "Past 30 days", "Water year so far"),
       function(s) grepl(s, xml2::xml_text(nodes), fixed = TRUE), logical(1)))) stop("Rendered synopsis sections are incomplete; S3 sync stopped.")
+    if(isTRUE(payload$impacts_enabled)&&payload$status=="READY") {
+      impact<-xml2::xml_find_all(nodes,'.//*[@data-synopsis-impacts="true"]')
+      history<-xml2::xml_find_all(nodes,'.//*[@data-synopsis-history="true"]')
+      if(length(impact)!=1L||length(history)!=1L||xml2::xml_attr(impact,"data-impact-date")!=payload$date)
+        stop("Rendered impact section or daily history is missing/misdated; S3 sync stopped.")
+    }
     if (file == "index.html") {
       tabs <- xml2::xml_find_all(doc, '//*[@role="tab"]')
       text <- trimws(xml2::xml_text(tabs))
@@ -137,12 +195,26 @@ validate_conditions_synopsis_publication <- function(output_dir, destination, ro
   invisible(payload)
 }
 
-commit_conditions_synopsis_publication <- function(destination, root = ".", dry_run = FALSE) {
+commit_conditions_synopsis_publication <- function(destination, root = ".", dry_run = FALSE,published_at=Sys.time(),daily_context_loader=synopsis_site_daily_context) {
   if (dry_run) return(invisible(FALSE))
   paths <- synopsis_publication_paths(destination, root)
   pending <- readRDS(paths$pending)
   # A waiting page must not become the baseline for future climate claims.
   if (!identical(pending$status, "READY")) return(invisible(FALSE))
-  saveRDS(pending$snapshot, paths$success)
+  if(isTRUE(pending$impacts_enabled)) {
+    daily<-daily_context_loader(root)
+    entry<-pending$history_entry
+    if(is.null(entry))stop("Missing pending synopsis history.")
+    entry$publication_date<-as.character(as.Date(published_at,tz="America/Phoenix"))
+    entry$published_utc<-format(published_at,"%Y-%m-%dT%H:%M:%SZ",tz="UTC")
+    prior<-Filter(function(e)e$publication_date!=entry$publication_date&&
+      e$publication_date>=as.character(as.Date(entry$publication_date)-6L)&&e$publication_date<=entry$publication_date,pending$history_prior)
+    pending$snapshot$history_catalog<-c(list(entry),prior)
+    pending$snapshot$impacts_enabled<-TRUE
+    daily$synopsis_daily_save_success(pending$snapshot,paths$success)
+    utils::write.csv(data.frame(status="PUBLISHED",publication_date=entry$publication_date,date=pending$date,
+      history_entries=length(pending$snapshot$history_catalog),requests=0L,impact_status=pending$impact$case$status,
+      impact_seconds=pending$impact$seconds,published_utc=entry$published_utc),file.path(paths$directory,"daily-status.csv"),row.names=FALSE)
+  }else saveRDS(pending$snapshot, paths$success)
   invisible(TRUE)
 }

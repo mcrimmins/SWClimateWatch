@@ -2136,6 +2136,16 @@ the VM. Standard synopsis, automatic history capture and production remain
 unchanged; VM visual acceptance is pending. See
 [staging commands and transfer files](conditions-synopsis-impacts-staging.md).
 
+The user accepted the isolated staging trial and selected standard synopsis and
+daily-workflow integration. The new opt-in reads current operational caches,
+keeps partial-source notices, validates source/rendered dated support and saves
+history only after successful publication. A guarded full staging daily test
+also checks expanded42, Wildfire and both archive years before enabling the flag
+in staging.env. No additional cache transfer or production flag change is part
+of this increment. Actual published history starts with the first successful
+enabled run; local reconstructions remain separate. See
+[full staging daily commands](conditions-synopsis-impacts-daily.md).
+
 Repository checkpoint: PR #2 merged into `main` at `4efcdab`; the laptop is
 aligned and unfinished earlier work is preserved in a stash. This merge did not
 change the VM checkouts or production settings. The closed efficiency effort,
