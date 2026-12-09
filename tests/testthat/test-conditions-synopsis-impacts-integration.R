@@ -25,6 +25,21 @@ testthat::test_that("integration retains climate sections and relocates supporti
   testthat::expect_match(html,"../../impacts/index.html#2026-09-30-report-1",fixed=TRUE)
   testthat::expect_identical(x$base,integration_fixture()$base)
 })
+testthat::test_that("combined HTML round-trips UTF-8 and native Windows text", {
+  x<-integration_fixture()
+  text<-"Reported rain near Pe\u00f1a Blanca."
+  native<-enc2native(text)
+  x$i$selected[[1]]$text<-if(identical(enc2utf8(native),text))native else text
+  html<-synopsis_integration_html(x$base,x$e,x$i)
+  path<-tempfile(fileext=".html");withr::defer(unlink(path))
+  writeLines(enc2utf8(html),path,useBytes=TRUE)
+  actual<-synopsis_integration_read_html(path)
+  testthat::expect_identical(charToRaw(enc2utf8(html)),charToRaw(enc2utf8(actual)))
+  testthat::expect_match(actual,"Pe\u00f1a Blanca",fixed=TRUE)
+  testthat::expect_match(actual," &middot; ",fixed=TRUE)
+  testthat::expect_false(identical(charToRaw(enc2utf8(paste0(html,"changed"))),charToRaw(enc2utf8(actual))))
+})
+
 testthat::test_that("different dates or period lengths cannot be joined", {
   x<-integration_fixture();x$i$window$date<-"2026-09-29"
   testthat::expect_error(synopsis_integration_html(x$base,x$e,x$i),"cutoffs must match")

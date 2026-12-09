@@ -5,6 +5,27 @@ impact_synopsis_stamp <- function(x) {
   if(!is.character(x)||length(x)!=1L) return(as.POSIXct(NA, tz="UTC"))
   as.POSIXct(x, format="%Y-%m-%dT%H:%M:%SZ", tz="UTC")
 }
+impact_synopsis_date_label <- function(x) {
+  d<-as.Date(x)
+  if(length(d)!=1L||is.na(d))return("date unavailable")
+  months<-c("Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec")
+  sprintf("%s %d, %s",months[as.integer(format(d,"%m"))],as.integer(format(d,"%d")),format(d,"%Y"))
+}
+impact_synopsis_time_label <- function(x) {
+  t<-impact_synopsis_stamp(x)
+  if(is.na(t))return("event time unavailable")
+  paste(impact_synopsis_date_label(as.Date(t,tz="UTC")),"at",format(t,"%H:%M UTC",tz="UTC"))
+}
+impact_synopsis_window_label <- function(w) {
+  sprintf("Summary covers %s through %s (%s days; starting time included, ending time excluded). Storm reports and wildfire discoveries use this precipitation-map window. Streamflow describes the USGS daily mean for %s. Archived records may include later revisions.",
+    impact_synopsis_time_label(w$start),impact_synopsis_time_label(w$end_exclusive),w$days,impact_synopsis_date_label(w$date))
+}
+impact_synopsis_discovery_dates <- function(incidents) {
+  dates<-sort(unique(vapply(incidents,function(r)format(impact_synopsis_stamp(r$discovered),"%Y-%m-%d",tz="UTC"),character(1))))
+  dates<-dates[!is.na(dates)]
+  if(!length(dates))return("discovery dates unavailable")
+  paste0("discovery dates (UTC): ",paste(vapply(dates,impact_synopsis_date_label,character(1)),collapse="; "))
+}
 impact_synopsis_escape <- function(x) {
   x<-gsub("&","&amp;",as.character(x),fixed=TRUE)
   x<-gsub("<","&lt;",x,fixed=TRUE);x<-gsub(">","&gt;",x,fixed=TRUE)
@@ -106,8 +127,8 @@ impact_synopsis_case <- function(cache,date,days=7L,label="Review example") {
       is.character(r$remark)&&nzchar(trimws(r$remark)),rr)
     if(length(impacts)) {
       r<-impacts[[order(vapply(impacts,`[[`,character(1),"valid"))[1L]]]
-      add("reports",sprintf("NWS local storm reports included %s near %s, %s. The reporting source (%s) stated: %s",
-        tolower(r$type),r$city,r$state,r$source,paste0(substr(r$remark,1,260),if(nchar(r$remark)>260)" [excerpt; full report in evidence]"else"")),r,impact_synopsis_bulletin(r$product_id),1L)
+      add("reports",sprintf("An NWS local storm report lists %s near %s, %s, with an event time of %s. The reporting source (%s) stated: %s",
+        tolower(r$type),r$city,r$state,impact_synopsis_time_label(r$valid),r$source,paste0(substr(r$remark,1,260),if(nchar(r$remark)>260)" [excerpt; full report in evidence]"else"")),r,impact_synopsis_bulletin(r$product_id),1L)
     }
     groups<-list(rain=list(types=c("RAIN","HEAVY RAIN"),unit="INCH",label="rainfall",display="inches"),
       hail=list(types="HAIL",unit="INCH",label="hail diameter",display="inches"),
@@ -118,7 +139,7 @@ impact_synopsis_case <- function(cache,date,days=7L,label="Review example") {
       if(length(rs)) {
         r<-rs[[which.max(vapply(rs,function(r)as.numeric(r$magnitude),numeric(1)))]]
         add("reports",sprintf("The largest reported %s in this cached window was %s %s near %s, %s (%s; %s). %s",
-          group$label,r$magnitude,group$display,r$city,r$state,r$valid,r$qualifier,
+          group$label,r$magnitude,group$display,r$city,r$state,paste("event time",impact_synopsis_time_label(r$valid)),r$qualifier,
           if(group$label=="rainfall")"Rainfall reporting durations can differ; this is not a seven-day total."else"These are reports, not regional records."),
           r,impact_synopsis_bulletin(r$product_id),5L)
       }
@@ -150,7 +171,7 @@ impact_synopsis_case <- function(cache,date,days=7L,label="Review example") {
   if(length(endpoint)&&high+low>0L) {
     r<-Filter(function(r)r$high||r$low,endpoint)[[1L]]
     add("flow",sprintf("On %s, %s of %s historically supported gauges were above the calendar-day 90th percentile and %s were below the 10th. Daily-mean flow can reflect management and diversions; these are not flood-stage or damage counts.",
-      date,high,length(endpoint),low),list(endpoint=as.character(date),eligible=length(endpoint),high=high,low=low,rows=endpoint),r$url,2L)
+      impact_synopsis_date_label(date),high,length(endpoint),low),list(endpoint=as.character(date),eligible=length(endpoint),high=high,low=low,rows=endpoint),r$url,2L)
   }
   # Select cases covering the entire window. Do not infer ongoing status from missing out dates.
   fire_covered<-vapply(cache$fire$cases,function(c)isTRUE(start>=as.POSIXct(c$start,tz="UTC")&&end<=as.POSIXct(c$end_exclusive,tz="UTC")),logical(1))
@@ -162,7 +183,7 @@ impact_synopsis_case <- function(cache,date,days=7L,label="Review example") {
   new<-Filter(function(r)isTRUE(r$type=="WF"&&r$state%in%c("AZ","NM")&&
     impact_synopsis_stamp(r$discovered)>=start&&impact_synopsis_stamp(r$discovered)<end)&&
     (is.null(r$out)||isTRUE(impact_synopsis_stamp(r$out)>=impact_synopsis_stamp(r$discovered))),fires)
-  if(any(fire_covered)&&length(new))add("wildfire",sprintf("The archive lists %s wildfire incident records with discovery times in this window. Prescribed fires are excluded. Later record updates and latest reported acreage do not establish area burned or fire growth during the window.",length(new)),
+  if(any(fire_covered)&&length(new))add("wildfire",sprintf("The archive lists %s wildfire incident records with discovery times in this window; %s. Discovery dates are not necessarily first-report dates. Prescribed fires are excluded. Later record updates and latest reported acreage do not establish area burned or fire growth during the window.",length(new),impact_synopsis_discovery_dates(new)),
     list(count=length(new),incidents=new),new[[1L]]$source_url,3L)
   candidates<-candidates[order(vapply(candidates,`[[`,integer(1),"priority"))]
   selected<-head(candidates,3L)
@@ -203,7 +224,7 @@ impact_synopsis_support_table <- function(b) {
   }
   if(b$source=="flow") {
     headers<-c("Gauge / context","USGS date","Daily mean (cfs)","10th / 90th (cfs)","Reference samples","Status")
-    rows<-lapply(b$evidence$rows,function(r)c(paste(r$name,text(r$management_note),sep=" — "),r$date,r$cfs,
+    rows<-lapply(b$evidence$rows,function(r)c(paste(r$name,text(r$management_note),sep=" \u2014 "),r$date,r$cfs,
       paste(r$p10,r$p90,sep=" / "),text(r$sample_count),paste(text(r$approval),text(r$qualifier))))
     caption<-"Available approved calendar-day reference values; exact reference-year bounds are not supplied by this Statistics API cache."
   } else {
@@ -229,7 +250,7 @@ impact_synopsis_html <- function(result) {
     year<-as.integer(substr(w$date,1,4))+(as.integer(substr(w$date,6,7))>=10L)
     explorer<-if(year%in%c(2025L,2026L))paste0("https://cales.arizona.edu/climate/watch/daily-explorer/archive/wy",year,"/")else
       "https://cales.arizona.edu/climate/watch/pages/daily-explorer.html"
-    paste0('<section><h2>',esc(c$label),'</h2><p>',esc(w$start),' to ',esc(w$end_exclusive),' (end excluded).</p><ul>',bullets,'</ul>',
+    paste0('<section><h2>',esc(c$label),'</h2><p>',esc(impact_synopsis_window_label(w)),'</p><ul>',bullets,'</ul>',
       '<h3>Coverage and context</h3><table><tr><th>Source</th><th>Cached support</th></tr>',
       '<tr><td>Local storm reports</td><td>',c$reports$count,' reports; ',c$reports$available_days,'/',c$reports$expected_days,
       ' UTC-day files complete. ',if(c$reports$complete)'Complete window.'else'Partial / unavailable; report highlights withheld.','</td></tr>',
@@ -239,14 +260,14 @@ impact_synopsis_html <- function(result) {
       c$flow$eligible_gauge_days,'/',c$flow$expected_gauge_days,' possible gauge-days support comparisons. USGS calendar dates; provisional values can change. NOAA stage thresholds are not reconstructed for these past dates.</td></tr>',
       '<tr><td>Wildfire</td><td>',if(c$wildfire$complete)paste(c$wildfire$new,'newly discovered wildfires in archived records.')else'Window unavailable; no quiet-condition inference.',
       ' Record snapshot: ',esc(c$wildfire$snapshot_built_utc),'.</td></tr></table>',
-      '<p><a href="',esc(explorer),'" target="_blank" rel="noopener">Related Explorer</a> — select the matching available date; this link does not preset controls.</p>',
+      '<p><a href="',esc(explorer),'" target="_blank" rel="noopener">Related Explorer</a> \u2014 select the matching available date; this link does not preset controls.</p>',
       '<details><summary>All candidate evidence (including unselected candidates)</summary>',details,'</details></section>')
   },character(1))
   paste0('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">',
-    '<title>Synopsis impact evidence — local review</title><style>body{font:16px/1.55 system-ui;color:#243b45;background:#f0f5f6;max-width:1050px;margin:24px auto;padding:0 16px}section{background:white;border:1px solid #cbdde3;border-radius:10px;padding:22px;margin:20px 0}table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:top;padding:10px;border-bottom:1px solid #d4e1e6}a{color:#12647a}li{margin:12px 0}details{margin:12px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;max-height:420px;overflow:auto}h1{font-size:28px}</style>',
-    '<h1>Synopsis: extremes and impact evidence</h1><p>Local cached-data review — no downloads or publication. These examples are chosen by report activity, not an overall weather-severity ranking. Lower-report does not mean all sources were quiet.</p>',
+    '<title>Synopsis impact evidence \u2014 local review</title><style>body{font:16px/1.55 system-ui;color:#243b45;background:#f0f5f6;max-width:1050px;margin:24px auto;padding:0 16px}section{background:white;border:1px solid #cbdde3;border-radius:10px;padding:22px;margin:20px 0}table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:top;padding:10px;border-bottom:1px solid #d4e1e6}a{color:#12647a}li{margin:12px 0}details{margin:12px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;max-height:420px;overflow:auto}h1{font-size:28px}</style>',
+    '<h1>Synopsis: extremes and impact evidence</h1><p>Local cached-data review \u2014 no downloads or publication. These examples are chosen by report activity, not an overall weather-severity ranking. Lower-report does not mean all sources were quiet.</p>',
     '<p>At most three highlights per example. Reports and NWS hazards use precipitation-aligned noon UTC endpoints; streamflow retains USGS calendar dates. Historical archives can include later revisions. No causal connection is inferred between sources.</p>',
-    paste(cards,collapse=""),'<p><a href="evidence.json">Full evidence JSON</a> · <a href="build-summary.csv">Build measurements</a></p>',
+    paste(cards,collapse=""),'<p><a href="evidence.json">Full evidence JSON</a> \u00b7 <a href="build-summary.csv">Build measurements</a></p>',
     '<script>function revealEvidence(){const id=location.hash.slice(1);const target=document.getElementById(id);if(!target)return;for(let e=target;e;e=e.parentElement){if(e.tagName==="DETAILS")e.open=true;}target.scrollIntoView({block:"start"});}window.addEventListener("hashchange",revealEvidence);revealEvidence();</script></html>')
 }
 

@@ -22,6 +22,13 @@ guards remain in place. At most three impact highlights carry links to dated,
 immutable support documents with the exact report, gauge or incident records.
 Date windows and coverage remain source-specific. No AI generation is added.
 
+The impact introduction spells out the exact UTC start and end of the summary,
+including the excluded ending time. Storm-report highlights show the recorded
+event date and time, rather than the bulletin issuance time. Wildfire highlights
+list the discovery dates present in the selected records; these are not assumed
+to be first-report dates. Streamflow highlights name their separate USGS
+daily-mean calendar date. Existing saved editions retain their original wording.
+
 Daily history uses actual successful publications, not reconstructed pilot
 pages. Staging prepares a content-addressed standalone synopsis and its support
 references; rendering validates them before upload. Only after successful S3

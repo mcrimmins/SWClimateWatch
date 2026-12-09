@@ -109,8 +109,7 @@ synopsis_daily_impact_fragment <- function(impact,url) {
     ' <small><a href="',esc(paste0(url,"#",impact$window$date,"-",b$id)),'">Evidence and source record</a></small></li>'),character(1))else
       '<li>No supported impact highlight is selected; unavailable coverage does not establish quiet conditions.</li>'
   c(paste0('<section data-synopsis-impacts="true" data-impact-date="',esc(impact$window$date),'" data-impact-status="',esc(impact$status),'">'),
-    '<h3>Reported extremes and impacts</h3>',paste0('<p><small>Seven-day window: ',esc(impact$window$start),' to ',esc(impact$window$end_exclusive),
-      ' (end excluded). Streamflow refers to the endpoint calendar date. Archived records may include later revisions.</small></p>'),
+    '<h3>Reported extremes and impacts</h3>',paste0('<p><small>',esc(impact_synopsis_window_label(impact$window)),'</small></p>'),
     '<ul>',bullets,'</ul>',paste0('<details><summary>Impact coverage and timing</summary><p>',
       if(impact$reports$complete)paste(impact$reports$count,"storm reports; complete cached window.")else"Storm-report coverage incomplete; report highlights withheld."," ",
       if(impact$hazards$complete)paste(impact$hazards$count,"unique archived NWS hazards; these are not observed impacts.")else"NWS hazard coverage incomplete or unavailable."," ",

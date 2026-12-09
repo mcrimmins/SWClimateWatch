@@ -31,8 +31,7 @@ synopsis_integration_section <- function(evidence,impact,evidence_href="../../im
     ' <small><a href="',esc(evidence_href),'#',esc(paste0(impact$window$date,"-",b$id)),'">Evidence and source record</a></small></li>'),character(1)),collapse="")else
     '<li>No supported impact highlight is selected. Missing coverage does not establish quiet conditions.</li>'
   if(!impact$reports$complete)bullets<-paste0(bullets,'<li class="note">Storm-report coverage is incomplete for this window; report highlights are withheld.</li>')
-  paste0('<section id="impact-highlights"><h2>Reported extremes and impacts</h2><p class="note">Past seven days: ',esc(impact$window$start),
-    ' to ',esc(impact$window$end_exclusive),' (end excluded). USGS comparisons refer to the endpoint calendar date. Archived records can include later revisions.</p><ul>',bullets,
+  paste0('<section id="impact-highlights"><h2>Reported extremes and impacts</h2><p class="note">',esc(impact_synopsis_window_label(impact$window)),'</p><ul>',bullets,
     '</ul><details class="note"><summary>Impact coverage and timing</summary><ul>',
     '<li>Storm reports: ',impact$reports$count,' reports in available files; ',impact$reports$available_days,'/',impact$reports$expected_days,
     ' UTC-day files complete. ',if(impact$reports$complete)'Complete cached interval.'else'Partial or unavailable; zero is not assumed.','</li>',
@@ -53,7 +52,7 @@ synopsis_integration_html <- function(baseline,evidence,impact,evidence_href="..
   synopsis_integration_status(evidence,impact)
   html<-gsub('href="support/','href="baseline/support/',baseline,fixed=TRUE)
   html<-sub(marker,paste0(synopsis_integration_section(evidence,impact,evidence_href),marker),html,fixed=TRUE)
-  nav<-paste0('<p class="note"><a href="../../index.html">All review dates</a> · <a href="../../index.html#synopsis-history">Recent synopsis history</a> · <a href="baseline/synopsis.html">Climate-only baseline</a> · Local review; no publication or daily settings changed.</p>',history_nav)
+  nav<-paste0('<p class="note"><a href="../../index.html">All review dates</a> &middot; <a href="../../index.html#synopsis-history">Recent synopsis history</a> &middot; <a href="baseline/synopsis.html">Climate-only baseline</a> &middot; Local review; no publication or daily settings changed.</p>',history_nav)
   sub('<h1>Conditions synopsis</h1>',paste0('<h1>Conditions synopsis</h1>',nav),html,fixed=TRUE)
 }
 
@@ -112,7 +111,7 @@ synopsis_history_save <- function(out,m) {
     '. Built retrospectively from cached records; this is not a previously published daily synopsis. This saved copy is retained when caches change.</p>')
   baseline<-synopsis_integration_read_html(file.path(out,m$baseline))
   html<-synopsis_integration_html(baseline,evidence,m$impact,evidence_href="evidence/index.html",history_nav=notice)
-  writeLines(html,file.path(stage,"synopsis.html"),useBytes=TRUE)
+  writeLines(enc2utf8(html),file.path(stage,"synopsis.html"),useBytes=TRUE)
   files<-list.files(stage,recursive=TRUE,full.names=TRUE)
   hashes<-synopsis_integration_hash(files);hashes$path<-substring(hashes$path,nchar(stage)+2L)
   saveRDS(list(kind="saved-local-synopsis",date=m$date,captured_utc=captured,evidence=evidence,
@@ -126,7 +125,7 @@ synopsis_history_links <- function(history,prefix="",current=NULL) {
   paste(vapply(seq_len(nrow(history)),function(i){r<-history[i,]
     if(is.na(r$path)||!nzchar(r$path))return(paste0('<span>',esc(r$date),' - unavailable</span>'))
     paste0('<a href="',esc(paste0(prefix,r$path)),'"',if(identical(current,r$date))' aria-current="date"'else'',
-      '>',esc(r$date),'</a>')},character(1)),collapse=" · ")
+      '>',esc(r$date),'</a>')},character(1)),collapse=" &middot; ")
 }
 
 synopsis_integration_read_html <- function(path) paste(readLines(path,warn=FALSE,encoding="UTF-8"),collapse="\n")
@@ -195,7 +194,7 @@ build_synopsis_impacts_integration <- function(pilot_dir="data/diagnostics/synop
     saveRDS(evidence,file.path(baseline,"integration-evidence.rds"))
     original<-synopsis_integration_read_html(draft$path)
     combined<-synopsis_integration_html(original,evidence,impact)
-    writeLines(combined,file.path(directory,"synopsis.html"),useBytes=TRUE)
+    writeLines(enc2utf8(combined),file.path(directory,"synopsis.html"),useBytes=TRUE)
     summary[[i]]<-cbind(label=plan$label[i],status)
     inputs<-c(inputs,synopsis_integration_paths(evidence),synopsis_integration_dependencies(evidence))
     models[[i]]<-list(date=date,label=plan$label[i],climate_signature=evidence$signature,
@@ -213,19 +212,19 @@ build_synopsis_impacts_integration <- function(pilot_dir="data/diagnostics/synop
     e<-readRDS(file.path(out,m$evidence));base<-synopsis_integration_read_html(file.path(out,m$baseline))
     nav<-if(nrow(history))paste0('<details class="note"><summary>Last seven synopsis dates</summary><p>',
       synopsis_history_links(history,prefix="../../",current=m$date),'</p><p>Anchored to the latest cached data date, not today.</p></details>')else""
-    writeLines(synopsis_integration_html(base,e,m$impact,history_nav=nav),file.path(out,m$page),useBytes=TRUE)
+    writeLines(enc2utf8(synopsis_integration_html(base,e,m$impact,history_nav=nav)),file.path(out,m$page),useBytes=TRUE)
   }
   statuses<-do.call(rbind,summary);utils::write.csv(statuses,file.path(out,"case-summary.csv"),row.names=FALSE)
   esc<-impact_synopsis_escape
-  index<-paste0('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Combined synopsis — local review</title>',
+  index<-paste0('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Combined synopsis \u2014 local review</title>',
     '<style>body{font:17px/1.6 system-ui;max-width:900px;margin:30px auto;padding:20px;color:#26383f;background:#f2f5f5}li{margin:20px 0}a{color:#08718b}</style>',
     '<h1>Conditions synopsis with impact highlights</h1><p>Local cached-data review. Each page uses one matching cutoff for the unchanged climate template and new seven-day impact section. Source-specific reporting windows and missing coverage remain explicit.</p><ul>',
-    paste(vapply(Filter(function(m)m$date%in%review_dates,models),function(m)paste0('<li><a href="',esc(m$page),'">',esc(m$label),' — ',esc(m$date),'</a></li>'),character(1)),collapse=""),
+    paste(vapply(Filter(function(m)m$date%in%review_dates,models),function(m)paste0('<li><a href="',esc(m$page),'">',esc(m$label),' \u2014 ',esc(m$date),'</a></li>'),character(1)),collapse=""),
     '</ul><section id="synopsis-history"><h2>Last seven synopsis dates</h2><p>',synopsis_history_links(history),
     '</p><p>Through ',esc(latest),', the latest cached data date. These saved local reconstructions are not previously published daily synopses. Missing dates remain unavailable; older saved copies are kept.</p></section>',
     '<p>The winter comparison is quieter in storm reports, not necessarily in every source. The latest cached snapshot provides snow-season context; impact sources can have shorter coverage.</p>',
-    '<p><a href="case-summary.csv">Coverage table</a> · <a href="build-summary.csv">Build measurements</a> · <a href="impacts/index.html">All impact evidence</a></p></html>')
-  writeLines(index,file.path(out,"index.html"),useBytes=TRUE)
+    '<p><a href="case-summary.csv">Coverage table</a> \u00b7 <a href="build-summary.csv">Build measurements</a> \u00b7 <a href="impacts/index.html">All impact evidence</a></p></html>')
+  writeLines(enc2utf8(index),file.path(out,"index.html"),useBytes=TRUE)
   saveRDS(list(kind="local-synopsis-impacts-integration",requests=0L,cases=models,history=history,latest=latest),file.path(out,"integration-model.rds"))
   inputs<-unique(normalizePath(inputs,winslash="/",mustWork=TRUE))
   inputs<-inputs[!startsWith(inputs,paste0(out,"/"))]
@@ -258,7 +257,8 @@ validate_synopsis_impacts_integration <- function(directory="data/diagnostics/sy
       synopsis_history_links(model$history,prefix="../../",current=m$date),'</p><p>Anchored to the latest cached data date, not today.</p></details>')else""
     expected<-synopsis_integration_html(base,e,m$impact,history_nav=nav)
     actual<-synopsis_integration_read_html(file.path(directory,m$page))
-    stopifnot(identical(charToRaw(expected),charToRaw(actual)))
+    if(!identical(charToRaw(enc2utf8(expected)),charToRaw(enc2utf8(actual))))
+      stop("Combined synopsis HTML differs for ",m$date,". Rebuild with scripts/build-synopsis-impacts-integration.R, then validate again.")
     # Every numerical climate bullet retains its existing evidence page.
     draft<-impact_synopsis_read(file.path(dirname(file.path(directory,m$baseline)),"draft-evidence.json"))
     for(b in draft$blocks)if(!is.null(b$support_link))stopifnot(file.exists(file.path(dirname(file.path(directory,m$baseline)),b$support_link)))

@@ -19,6 +19,24 @@ impact_test_cache<-function() {
       list(id="rx1",state="AZ",type="RX",discovered="2026-09-07T12:00:00Z",updated="2026-11-01T00:00:00Z")))))
 }
 
+testthat::test_that("summary periods and individual event dates are explicit", {
+  label<-impact_synopsis_window_label(impact_synopsis_window("2027-01-03"))
+  testthat::expect_match(label,"Dec 27, 2026 at 12:00 UTC through Jan 3, 2027 at 12:00 UTC",fixed=TRUE)
+  testthat::expect_match(label,"starting time included, ending time excluded",fixed=TRUE)
+  testthat::expect_match(label,"daily mean for Jan 3, 2027",fixed=TRUE)
+  testthat::expect_identical(impact_synopsis_time_label(NULL),"event time unavailable")
+  x<-impact_test_cache();c<-impact_synopsis_case(x,"2026-09-08")
+  report<-Filter(function(b)b$source=="reports",c$selected)[[1L]]
+  testthat::expect_match(report$text,"event time of Sep 7, 2026 at 12:00 UTC",fixed=TRUE)
+  testthat::expect_false(grepl("13:00 UTC",report$text,fixed=TRUE))
+  fire<-Filter(function(b)b$source=="wildfire",c$selected)[[1L]]
+  testthat::expect_match(fire$text,"discovery dates (UTC): Sep 7, 2026",fixed=TRUE)
+  testthat::expect_match(impact_synopsis_discovery_dates(list(list(discovered="2026-09-07T23:00:00Z"),
+    list(discovered="2026-09-02T01:00:00Z"),list(discovered="2026-09-07T12:00:00Z"))),
+    "Sep 2, 2026; Sep 7, 2026",fixed=TRUE)
+  testthat::expect_match(Filter(function(b)b$source=="flow",c$selected)[[1L]]$text,"On Sep 8, 2026",fixed=TRUE)
+})
+
 testthat::test_that("noon endpoints, duplicate reports and unique hazard events agree", {
   x<-impact_test_cache()
   c<-impact_synopsis_case(x,"2026-09-08",7L)
