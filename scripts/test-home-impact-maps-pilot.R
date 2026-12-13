@@ -1,0 +1,7 @@
+testthat::test_file("tests/testthat/test-home-impact-maps-pilot.R",stop_on_failure=TRUE)
+source("scripts/find-streamflow-test-node.R")
+node<-find_streamflow_test_node(required=FALSE)
+if(!nzchar(node))stop("R checks passed, but the Home impact map JavaScript checks have not run. Set options(swc.streamflow.node='C:/path/to/node.exe') to your existing Node executable, then rerun this script.",call.=FALSE)
+message("Home impact map logic checks using Node: ",node)
+status<-system2(node,"scripts/test-home-impact-maps-pilot.cjs")
+if(status!=0L)stop("Home impact map browser-logic checks failed.")

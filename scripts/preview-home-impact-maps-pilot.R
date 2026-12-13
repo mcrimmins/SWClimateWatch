@@ -1,0 +1,15 @@
+source("scripts/validate-home-impact-maps-pilot.R")
+directory<-normalizePath(getOption("swc.home.impacts.output","data/diagnostics/home-impact-maps-pilot"),winslash="/",mustWork=TRUE)
+if(!requireNamespace("servr",quietly=TRUE))stop("Install servr to run the local HTTP preview: install.packages('servr')")
+url<-"http://127.0.0.1:8820/"
+if(exists("home_impact_maps_server",inherits=FALSE)&&is.function(home_impact_maps_server$stop_server))
+  home_impact_maps_server$stop_server()
+response<-tryCatch(httr2::request(paste0(url,"index.html"))|>httr2::req_timeout(2)|>httr2::req_perform(),error=function(e)NULL)
+if(!is.null(response)) {
+  expected<-paste(readLines(file.path(directory,"index.html"),warn=FALSE,encoding="UTF-8"),collapse="\n")
+  actual<-sub("[\\r\\n]+$","",httr2::resp_body_string(response))
+  actual<-gsub("\r\n","\n",actual,fixed=TRUE)
+  if(!identical(enc2utf8(expected),enc2utf8(actual)))stop("Port 8820 serves different preview content. Stop that preview server before retrying.")
+} else home_impact_maps_server<-servr::httd(directory,host="127.0.0.1",port=8820L,browser=FALSE,daemon=TRUE)
+if(interactive())utils::browseURL(url)
+message("Local Home impact map review: ",url)

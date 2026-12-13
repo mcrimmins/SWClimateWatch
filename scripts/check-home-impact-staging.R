@@ -1,0 +1,8 @@
+source("R/home-impact-staging.R")
+synopsis_stage_guard()
+release<-readLines("data/diagnostics/home-impact-staging/current-release.txt",n=1L)
+root<-normalizePath("data/diagnostics/home-impact-staging/releases",winslash="/",mustWork=TRUE)
+release<-normalizePath(release,winslash="/",mustWork=TRUE)
+if(!startsWith(release,paste0(root,"/"))||!grepl("^[a-f0-9]{16}$",basename(release)))stop("Unsafe private release pointer.")
+m<-validate_home_impact_staging(release)
+stopifnot(m$commit==trimws(system2("git",c("rev-parse","HEAD"),stdout=TRUE)))
