@@ -1,0 +1,16 @@
+.gitattributes
+R/conditions-synopsis-impacts-daily.R
+R/daily-publish.R
+R/home-impact-static-pilot.R
+R/home-impact-daily.R
+scripts/deploy-site-s3.R
+site/_quarto.yml
+docs/development-roadmap.md
+docs/home-impact-maps-pilot.md
+docs/home-impact-daily.md
+scripts/check-home-impact-daily.R
+scripts/stage-home-impact-daily.R
+scripts/test-home-impact-daily.R
+scripts/test-home-impact-daily-staging.sh
+scripts/home-impact-daily-files.txt
+tests/testthat/test-home-impact-daily.R

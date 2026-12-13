@@ -13,7 +13,7 @@ synopsis_daily_guard <- function(destination) {
 synopsis_daily_sources <- function(root=".") list(explorer=file.path(root,"site/daily-explorer"),
   flow=file.path(root,"data/diagnostics/streamflow-daily/release"),
   wildfire=file.path(root,"data/processed/wildfire-daily/release"))
-synopsis_daily_case <- function(date,root=".",sources=synopsis_daily_sources(root)) {
+synopsis_daily_case <- function(date,root=".",sources=synopsis_daily_sources(root),days=7L,products=c("reports","hazards","flow","wildfire")) {
   started<-proc.time()[["elapsed"]];files<-character();notes<-list()
   read<-function(path) {
     if(!file.exists(path)||file.info(path)$size>30e6)stop("Cached input missing or oversized.")
@@ -33,10 +33,10 @@ synopsis_daily_case <- function(date,root=".",sources=synopsis_daily_sources(roo
   cache<-list(manifest=list(stale_dates=list()),report_days=list(),
     hazard=list(start="1900-01-01",end_exclusive="1900-01-01",events=list()),
     flow=list(gauges=list()),hydro=list(),fire=list(cases=list(),built_utc="Unavailable"),fire_cases=list())
-  w<-impact_synopsis_window(date);begin<-impact_synopsis_stamp(w$start);end<-impact_synopsis_stamp(w$end_exclusive)
-  attempt<-function(name,code)tryCatch({force(code);notes[[name]]<<-"CACHED"},error=function(e){notes[[name]]<<-"UNAVAILABLE"})
+  w<-impact_synopsis_window(date,days);begin<-impact_synopsis_stamp(w$start);end<-impact_synopsis_stamp(w$end_exclusive)
+  attempt<-function(name,code){if(!name%in%products)return(invisible(NULL));tryCatch({force(code);notes[[name]]<<-"CACHED"},error=function(e){notes[[name]]<<-"UNAVAILABLE"})}
   attempt("reports",{
-    m<-read(file.path(sources$explorer,"storm-reports-manifest.json"));days<-list()
+    m<-read(file.path(sources$explorer,"storm-reports-manifest.json"));report_days<-list()
     wanted<-as.character(seq(as.Date(begin),as.Date(end-1),by="day"))
     for(d in Filter(function(d)d$date%in%wanted,m$days)) {
       good<-d$status%in%c("READY","EMPTY")&&!d$date%in%unlist(m$stale_dates)
@@ -46,9 +46,9 @@ synopsis_daily_case <- function(date,root=".",sources=synopsis_daily_sources(roo
         if(!is.character(d$md5)||!file.exists(p)||unname(tools::md5sum(p))!=d$md5)stop("Report checksum mismatch.")
         if(value$date!=d$date)stop("Report date mismatch.");value
       },error=function(e)NULL)else NULL
-      days[[d$date]]<-list(date=d$date,status=if(is.null(x))"UNAVAILABLE"else d$status,reports=if(is.null(x))list()else x$reports)
+      report_days[[d$date]]<-list(date=d$date,status=if(is.null(x))"UNAVAILABLE"else d$status,reports=if(is.null(x))list()else x$reports)
     }
-    cache$manifest<-m;cache$report_days<-days
+    cache$manifest<-m;cache$report_days<-report_days
   })
   attempt("hazards",{
     status<-read(file.path(sources$explorer,"hazard-workflow-status.json"))
@@ -85,7 +85,7 @@ synopsis_daily_case <- function(date,root=".",sources=synopsis_daily_sources(roo
     p$cases<-list(list(start=format(begin,"%Y-%m-%d %H:%M:%S",tz="UTC"),end_exclusive=format(end,"%Y-%m-%d %H:%M:%S",tz="UTC")))
     cache$fire<-p;cache$fire_cases<-list(list(incidents=incidents))
   })
-  result<-impact_synopsis_case(cache,as.character(date),7L,label=paste("Impact evidence through",date))
+  result<-impact_synopsis_case(cache,as.character(date),days,label=paste("Impact evidence through",date))
   result$source_status<-notes
   # No source load failure is described as a zero-event observation.
   result$status<-if(result$reports$complete&&result$hazards$complete&&result$flow$eligible>0L&&result$wildfire$complete)"READY"else"PARTIAL"

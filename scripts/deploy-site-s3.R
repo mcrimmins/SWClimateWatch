@@ -114,6 +114,8 @@ swc_deploy_stage_cached_sources <- function(rscript, destination,
   .run(rscript, "scripts/build-map-product-site.R", "Build and validate map catalog")
   .run(rscript, "scripts/stage-daily-explorer.R", "Stage cached Daily Explorer")
   .run(rscript, c("scripts/stage-conditions-synopsis.R", destination), "Stage cached template synopsis")
+  if(tolower(Sys.getenv("SWC_HOME_IMPACTS"))=="true")
+    .run(rscript,c("scripts/stage-home-impact-daily.R",destination),"Stage cached 30-day Home impacts")
   .run(rscript, "scripts/stage-current-map-groups.R", "Stage grouped Current Maps")
   .run(rscript, "scripts/stage-cached-prism-monthly-site.R", "Stage cached Monthly Climate")
   .run(rscript, "scripts/stage-cached-climate-of-region.R", "Stage cached Climate of the Region")
@@ -249,6 +251,10 @@ deploy_swc_site <- function(
   swc_timing_run("Validate Explorer publication","validation",swc_daily_publish_validate_explorer(output_dir))
   source(file.path("R", "conditions-synopsis-site.R"), local = TRUE)
   swc_timing_run("Validate synopsis publication","validation",validate_conditions_synopsis_publication(output_dir, destination))
+  if(tolower(Sys.getenv("SWC_HOME_IMPACTS"))=="true") {
+    source("R/home-impact-daily.R",local=TRUE)
+    swc_timing_run("Validate Home impact summary","validation",validate_home_impact_daily(output_dir,destination))
+  }
   output_dir <- normalizePath(output_dir, winslash = "/", mustWork = TRUE)
   if (!is.null(extra_validation)) swc_timing_run("Extra publication validations","validation",extra_validation(output_dir))
   if(tolower(Sys.getenv("SWC_EXPLORER_FRAME_SIZING_CHECK"))=="true") {
@@ -296,6 +302,8 @@ deploy_swc_site <- function(
     message("Dry run complete; no S3 objects were changed.")
   } else {
     swc_timing_run("Record synopsis publication","publication-metadata",commit_conditions_synopsis_publication(destination))
+    if(tolower(Sys.getenv("SWC_HOME_IMPACTS"))=="true")
+      swc_timing_run("Record Home impact publication","publication-metadata",commit_home_impact_daily(destination))
     message("Site sync complete: ", destination)
   }
   invisible(list(destination = destination, dry_run = dry_run, delete = delete,

@@ -17,3 +17,4 @@ scripts/test-wildfire-daily-staging.sh text eol=lf
 scripts/test-synopsis-impacts-staging.sh text eol=lf
 scripts/test-synopsis-impacts-daily-staging.sh text eol=lf
 scripts/test-home-impact-staging.sh text eol=lf
+scripts/test-home-impact-daily-staging.sh text eol=lf

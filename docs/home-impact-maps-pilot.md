@@ -2,6 +2,10 @@
 
 ## Shareable static figures
 
+The user accepted the isolated staging trial. Standard Home/daily integration
+is now prepared for a full staging daily run; see [workflow and checks](home-impact-daily.md).
+The historical pilots below remain independent review tools.
+
 The companion static pilot uses trailing **30-day** windows and exports a compact
 2400 by 1800 pixel PNG per cached case,
 with two county/state-outline maps, storm-report type counts, a wildfire

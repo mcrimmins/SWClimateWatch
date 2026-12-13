@@ -899,7 +899,13 @@ run_swc_daily_publish <- function(
       source(file.path(dirname(swc_daily_publish_deploy_script()),"..","R","conditions-synopsis-impacts-daily.R"),local=synopsis_context)
       synopsis_due<-synopsis_context$synopsis_daily_due(destination,today)
     }
-    publication_required <- isTRUE(force_publish) || isTRUE(synopsis_due) ||
+    home_impacts_due<-FALSE
+    if(tolower(Sys.getenv("SWC_HOME_IMPACTS"))=="true") {
+      home_context<-new.env(parent=globalenv())
+      source(file.path(dirname(swc_daily_publish_deploy_script()),"..","R","home-impact-daily.R"),local=home_context)
+      home_impacts_due<-home_context$home_daily_due(destination,today)
+    }
+    publication_required <- isTRUE(force_publish) || isTRUE(synopsis_due) || isTRUE(home_impacts_due) ||
       (is.list(wildfire) && wildfire$status %in% c("READY","PARTIAL")) ||
       (is.list(streamflow) && streamflow$status %in% c("READY","PARTIAL")) || is.null(previous)
     if (publication_required) {

@@ -1953,6 +1953,17 @@ No raw cache transfer, operational Home replacement or daily refresh is part
 of the trial. Staging execution/visual acceptance remain pending. See the
 [staging package instructions](home-impact-maps-pilot.md#isolated-staging-trial).
 
+The user accepted the isolated trial on staging and selected standard Home and
+daily-workflow integration. An opt-in stages the current trailing 30-day card
+from verified operational report/wildfire caches at the climate cutoff, with
+zero additional source requests. Content-addressed figure reuse, source/rendered
+validation and success-only status recording are implemented. Offline and real
+Quarto checks passed locally. The guarded full staging daily runner enables
+permanent staging updates only after Home, synopsis, Streamflow, wildfire and
+archive-retention checks pass. VM execution/visual acceptance and production
+promotion remain pending. No new cache transfer is required. See
+[standard daily workflow](home-impact-daily.md).
+
 Explore compact summary maps of recent impacts for the Home page's current
 conditions view. Start with local storm reports and recent wildfire incidents;
 consider complementary NWS hazard coverage and unusually high/low Streamflow

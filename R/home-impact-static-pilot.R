@@ -50,9 +50,10 @@ home_static_table <- function(c,fire=FALSE) {
   if(!fire) {
     counts<-sort(table(vapply(c$reports$rows,`[[`,character(1),"type")),decreasing=TRUE)
     data.frame(label=c("All available reports",vapply(names(counts),home_static_label,character(1)),"Without map location"),
-      value=c(as.character(c$reports$count),as.character(as.integer(counts)),as.character(c$reports$unmapped)),
+      value=c(if(identical(c$reports$available_days,0L))"Unavailable"else as.character(c$reports$count),as.character(as.integer(counts)),as.character(c$reports$unmapped)),
       color=c("#263e48",vapply(names(counts),home_static_color,character(1)),"#263e48"),row.names=NULL)
   } else {
+    if(identical(c$fires$complete,FALSE))return(data.frame(label=c("New wildfire discoveries","Arizona / New Mexico","Largest reported size"),value="Unavailable",color="#a84216"))
     known<-Filter(function(r)!is.null(r$acres)&&is.numeric(r$acres)&&is.finite(r$acres),c$fires$rows)
     largest<-if(length(known))known[[which.max(vapply(known,`[[`,numeric(1),"acres"))]]else NULL
     d<-data.frame(label=c("New wildfire discoveries","Arizona / New Mexico","Largest reported size"),
@@ -101,7 +102,7 @@ home_static_draw_table <- function(d,title,x,width=.46) {
   }
   grid::popViewport()
 }
-home_static_figure <- function(c,path,thumbnail=FALSE) {
+home_static_figure <- function(c,path,thumbnail=FALSE,review=TRUE) {
   ragg::agg_png(path,width=if(thumbnail)960 else 2400,height=if(thumbnail)720 else 1800,res=if(thumbnail)80 else 200,background="white")
   on.exit(grDevices::dev.off(),add=TRUE);grid::grid.newpage()
   text<-function(s,y,size=11,bold=FALSE)grid::grid.text(s,x=.035,y=y,just="left",gp=grid::gpar(fontsize=size,fontface=if(bold)"bold"else"plain",col="#263e48"))
@@ -121,7 +122,7 @@ home_static_figure <- function(c,path,thumbnail=FALSE) {
   home_static_draw_table(home_static_table(c),"Reports by type",.27)
   home_static_draw_table(home_static_table(c,TRUE),"Wildfire discovery summary",.75)
   notes<-c("Fire sizes are latest reported acres, not 30-day burned area. Counts are records; missing coverage is not zero.",
-    "Sources: NWS / IEM; NIFC / IRWIN. Details: cales.arizona.edu/climate/watch/ | Local historical review.")
+    paste0("Sources: NWS / IEM; NIFC / IRWIN. Details: cales.arizona.edu/climate/watch/",if(review)" | Local historical review."else""))
   for(i in seq_along(notes))text(notes[i],.072-(i-1)*.025,9)
 }
 home_static_preview <- function(cases) {
