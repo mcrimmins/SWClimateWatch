@@ -1,6 +1,6 @@
 # Development roadmap
 
-Planning review: December 12, 2026. This is the consolidated backlog, not a
+Planning review: December 14, 2026. This is the consolidated backlog, not a
 commitment to enable every candidate product. No production settings change
 when this document is edited.
 
@@ -13,6 +13,19 @@ Monthly PRISM development is underway in a separate conversation; do not modify
 its implementation files as part of roadmap planning.
 
 ## Operational baseline
+
+December 14 Home impact-summary closeout: the user confirmed production after
+staging acceptance and the next scheduled daily check returned **PUBLISHED** on
+**2026-12-14**, with data through **2026-12-13**. The trailing 30-day summary
+contained **358 storm reports and 22 wildfire discoveries**, built in **3.197
+seconds with zero additional source requests**; publication was recorded at
+**2026-12-14T15:59:48Z**. Home thumbnail, full PNG, counts, matching climate cutoff
+and source/rendered assets passed. Synopsis was READY with six saved editions;
+all 42 gauges, dated NOAA flood context, wildfire and both retained Explorer
+archive years passed. The Home graphic and automatic daily updates are
+**complete, including scheduled-run verification**. Continue ordinary source
+freshness/retry monitoring; no special acceptance run remains outstanding.
+See [Home workflow and safeguards](home-impact-daily.md).
 
 December 12 synopsis production closeout: the user confirmed the promoted
 impact highlights, seven-day publication history, date formatting and automatic
@@ -606,7 +619,7 @@ that work ahead of discretionary features.
 | Complete — scheduled production verified | Daily-run maintenance release closeout | December 7 scheduled run `20261207T150002Z-2223656` PUBLISHED in 57m 25s, no workflow error; success marker advanced and accepted commit/configuration unchanged. Wildfire READY with 13 requests, zero retries pending, 44.67 s; all 42 gauges, dated flood context, hazards/reports, 62 station histories, sizing assets, timeline counts and both archives passed. Maintenance acceptance is complete; efficiency work stays closed. See [release evidence](wildfire-daily.md). |
 | Complete — scheduled production verified | Synopsis impact highlights, seven-day history and automatic daily updates | December 12 production check: PUBLISHED for December 12 with data through December 11; impact coverage READY, four saved editions, zero additional requests and 1.374 s impact preparation. Source/rendered dated evidence, history menu and success-only snapshots passed. Human-readable reporting windows, individual event/discovery dates and Windows preview encoding fixes are accepted in production. Retain ordinary coverage/retry monitoring. See [completion evidence](#december-5-request-daily-explorer-extremes-and-impacts). |
 | Requested — future impact mapping | Monthly and seasonal impact summary maps | December 5 request: scope storm-report maps and complementary hazard, Streamflow/flood and wildfire summaries for useful monthly/seasonal periods, with rolling, water-year or event windows where appropriate. Begin with cached local storm-report examples, linked details and type summaries; review coverage, counting, labels and workload before integration. See [scope](#december-5-request-monthly-and-seasonal-impact-summary-maps). |
-| Requested — future Home enhancement | Recent-impact summary maps for current conditions | December 9 request: explore compact Home-page maps of recent storm reports and wildfire incidents, with optional NWS hazard and unusual Streamflow context. Assess useful recent windows, clear dates, linked details and readability using existing cached data before adding daily work. See [scope](#december-9-request-recent-impact-maps-on-home). |
+| Complete — scheduled production verified | 30-day Home impact summary and automatic daily updates | December 14 production verification: PUBLISHED with data through December 13; 358 storm reports, 22 wildfire discoveries, 3.197 s preparation and zero additional requests. Compact Home thumbnail, full-resolution shareable PNG, readable labels, summary tables, matching cutoff and source/rendered assets passed. Synopsis, 42 gauges/flood context, wildfire and both archive years passed. Optional hazard/Streamflow Home layers remain future work. See [completion evidence](#december-9-request-recent-impact-maps-on-home). |
 | Complete — monitor | Historical Station Conditions and automatic updates | Production confirmed November 22 after the November 21 full daily run: two tabs, full-record custom dates, linked chart tables and daily CSVs for 62 stations/5,948 annual chunks. Twelve chunks rebuilt and 5,936 reused in 16.153 s preparation, with no extra observation requests. Source/rendered data and page-date checks passed. See [release guide](station-history-daily.md). |
 | Complete — monitor | Interactive Snow viewer and automatic updates | User confirmed corrected staging and production November 17, including ordering fix `bf159b6`. Four Snow metrics follow the verified Current Snow release, preserve native cells/masks and transparent zero SWE, and refresh automatically in daily/site-only publication. Source/rendered checks passed for November 17 with seven-day change available; 54 current and 352 historic maps passed. Confirm the next scheduled run separately. See [release evidence and workflow](interactive-map-snow-daily.md). |
 | Complete — monitor | Raster plotting geometry fixes | User confirmed staging and production November 17 at `d00e5b9794a22cbf4c69222a913f31bccf00a2fe`. Native-size tiles protect sparse/singleton axes; dense maps retain the fast path. The two freeze-free products were rebuilt from cached grids. Local 63-field audit, seven-pair comparison and geometry/current/freeze/snow regression checks passed. No statistical-cache migration. See [findings and rebuild guide](raster-plot-geometry.md). |
@@ -1151,7 +1164,7 @@ those pages are next refreshed.
 | Local storm reports and watch/warning polygons | November 22: local report review accepted; staging trial prepared with PRISM/UTC timing, daily count/type strip, distinct rain/flood markers, pinned selection and coupled table. Guarded staging publication validates reports and versioned assets while preserving existing weather maps. See [staging guide](storm-reports-staging.md). Viewer staging review passed. Daily refresh and retries are implemented and locally tested; see [daily guide](storm-reports-daily.md). Production and warning polygons remain follow-ups. | Full staging daily run pending |
 | Historic-season station and Daily Explorer content | Decide which station summaries, extreme-event views and daily-map navigation belong in historic seasons; define retention, completeness and storage limits. | Longer-term; scope first |
 | Hydrological observations and gauge-condition maps | The 32-gauge Streamflow network, historical context, NOAA thresholds/impacts and automatic updates are confirmed in production November 29. Any smaller-watershed expansion requires a separate eligibility and incremental-workload assessment. | Complete; network expansion optional |
-| Hydroclimate home dashboard | Dashboard layout, map-matched summaries, linked condition cards and RONI/CPC context are live. Separately scope regional cumulative precipitation versus normal with cached calculations and a runtime benchmark. | Live layout; regional evolution chart moderate |
+| Hydroclimate home dashboard | Dashboard layout, map-matched summaries, linked condition cards and RONI/CPC context are live. December 14: local cached regional precipitation progression pilot covers AZ, NM and combined water-year, cool-season and monsoon curves, with seasonal reference mean/bands and workload reporting. Local review precedes staging and daily integration. | Live layout; regional evolution pilot local |
 
 ## New exploration: interactive raster map page
 
@@ -1282,6 +1295,19 @@ remain unchanged. This entry authorizes the pilot scope for future work, not
 implementation or production integration in this roadmap task.
 
 ## Station and regional climatology: agreed November 6, 2026
+
+December 14 regional precipitation progression increment: build a local,
+cache-only pilot for Arizona, New Mexico and the combined region. Include
+water-year, cool-season and June 15–September 30 monsoon views, area-weighted
+cumulative precipitation, a reference mean and middle-50% band from seasons
+ending 1991–2020, date inspection and CSV/PNG exports. Preserve missing-day and
+future-date distinctions and measure reusable regional summaries. This work
+does not enable a daily component or publish to staging/production. See
+[local pilot and review commands](regional-precipitation-progression.md).
+The user accepted the local view and requested an isolated staging trial on
+December 14. Transfer only verified regional summaries and viewer assets at the
+exact laptop commit, retaining the cached cutoff. Staging acceptance remains
+pending; no standard Home integration or automatic daily component is enabled.
 
 Keep existing release/synopsis commitments and all four P2 projects ahead of
 these additions, including Monthly PRISM, station seasonal precipitation
@@ -1914,6 +1940,20 @@ station network, incremental refreshes and cached/lazy-loaded browser payloads
 before integrating it into the daily publisher or historic-season pages.
 
 ### December 9 request: recent-impact maps on Home
+
+**Complete — production and scheduled daily updates verified December 14.**
+The accepted release includes a compact Home Maps card linked to the shareable
+full-resolution PNG, a trailing 30-day storm-report/wildfire summary, distinct
+flash-flood/flood/rain colors, plain-language labels and compact summary tables.
+The next scheduled publication passed with 358 reports and 22 discoveries
+through December 13, zero additional requests and 3.197 seconds of preparation.
+Source/rendered assets and cutoff alignment passed, together with synopsis,
+42-gauge/flood, wildfire and both archive-year checks. Permanent automatic Home
+updates are enabled on production. No additional special acceptance is pending.
+
+Earlier local/staging checkpoints below are development history; this completion
+supersedes their pending statuses. Additional hazard/Streamflow Home layers and
+monthly/seasonal impact maps remain separate future work.
 
 December 13 local increment: a cache-only seven-day map pilot is implemented
 with two small maps and an alternative combined map with selectable layers,

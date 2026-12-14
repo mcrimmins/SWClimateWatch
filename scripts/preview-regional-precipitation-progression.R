@@ -1,0 +1,5 @@
+source("scripts/validate-regional-precipitation-progression.R")
+directory<-normalizePath(getOption("swc.regional.progression.output","data/diagnostics/regional-precipitation-progression"),winslash="/",mustWork=TRUE)
+url<-paste0("file:///",utils::URLencode(file.path(directory,"index.html")))
+if(interactive())utils::browseURL(url)
+message("Local regional precipitation progression: ",url)
