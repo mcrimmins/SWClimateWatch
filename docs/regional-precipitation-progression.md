@@ -126,3 +126,8 @@ downloads, PNG links, missing coverage and narrow-screen layout. The VM validate
 the reviewed regional snapshot; independent raw-grid spot checks are performed
 on the laptop before export. A standard daily-workflow test follows separately
 if this isolated trial is accepted.
+
+December 14 update: the user accepted the isolated trial. Standard Home and
+daily-workflow integration is now prepared for a full staging daily test; see
+[daily integration and acceptance](regional-precipitation-daily.md). The snapshot
+trial instructions above remain available for reproducing that separate review.

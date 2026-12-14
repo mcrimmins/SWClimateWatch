@@ -1,0 +1,16 @@
+.gitattributes
+R/regional-precipitation-progression.R
+R/regional-precipitation-daily.R
+R/daily-publish.R
+scripts/regional-precipitation-progression.js
+scripts/deploy-site-s3.R
+site/_quarto.yml
+docs/development-roadmap.md
+docs/regional-precipitation-progression.md
+docs/regional-precipitation-daily.md
+scripts/stage-regional-precipitation-daily.R
+scripts/check-regional-precipitation-daily.R
+scripts/test-regional-precipitation-daily.R
+scripts/test-regional-precipitation-daily-staging.sh
+scripts/regional-precipitation-daily-files.txt
+tests/testthat/test-regional-precipitation-daily.R

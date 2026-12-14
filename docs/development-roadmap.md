@@ -1304,10 +1304,13 @@ ending 1991–2020, date inspection and CSV/PNG exports. Preserve missing-day an
 future-date distinctions and measure reusable regional summaries. This work
 does not enable a daily component or publish to staging/production. See
 [local pilot and review commands](regional-precipitation-progression.md).
-The user accepted the local view and requested an isolated staging trial on
-December 14. Transfer only verified regional summaries and viewer assets at the
-exact laptop commit, retaining the cached cutoff. Staging acceptance remains
-pending; no standard Home integration or automatic daily component is enabled.
+The user accepted the isolated staging trial on December 14 and requested
+standard Home and daily-workflow integration. Prepare a full staging daily
+run with the cached current climate cutoff, reusable regional summaries,
+source/rendered publication checks and success-only markers. The new opt-in
+is enabled on staging only after all acceptance checks pass. Full daily
+acceptance and production promotion remain pending. See
+[daily integration and acceptance](regional-precipitation-daily.md).
 
 Keep existing release/synopsis commitments and all four P2 projects ahead of
 these additions, including Monthly PRISM, station seasonal precipitation

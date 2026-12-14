@@ -2,6 +2,7 @@ project:
   type: website
   output-dir: _site
   resources:
+    - assets/regional-precipitation/**
     - assets/home-impacts/**
     - synopsis-evidence/**
     - assets/site-analytics.js

@@ -116,6 +116,8 @@ swc_deploy_stage_cached_sources <- function(rscript, destination,
   .run(rscript, c("scripts/stage-conditions-synopsis.R", destination), "Stage cached template synopsis")
   if(tolower(Sys.getenv("SWC_HOME_IMPACTS"))=="true")
     .run(rscript,c("scripts/stage-home-impact-daily.R",destination),"Stage cached 30-day Home impacts")
+  if(tolower(Sys.getenv("SWC_REGIONAL_PRECIPITATION"))=="true")
+    .run(rscript,c("scripts/stage-regional-precipitation-daily.R",destination),"Stage cached regional precipitation")
   .run(rscript, "scripts/stage-current-map-groups.R", "Stage grouped Current Maps")
   .run(rscript, "scripts/stage-cached-prism-monthly-site.R", "Stage cached Monthly Climate")
   .run(rscript, "scripts/stage-cached-climate-of-region.R", "Stage cached Climate of the Region")
@@ -255,6 +257,10 @@ deploy_swc_site <- function(
     source("R/home-impact-daily.R",local=TRUE)
     swc_timing_run("Validate Home impact summary","validation",validate_home_impact_daily(output_dir,destination))
   }
+  if(tolower(Sys.getenv("SWC_REGIONAL_PRECIPITATION"))=="true") {
+    source("R/regional-precipitation-daily.R",local=TRUE)
+    swc_timing_run("Validate regional precipitation","validation",validate_regional_precipitation_daily(output_dir,destination))
+  }
   output_dir <- normalizePath(output_dir, winslash = "/", mustWork = TRUE)
   if (!is.null(extra_validation)) swc_timing_run("Extra publication validations","validation",extra_validation(output_dir))
   if(tolower(Sys.getenv("SWC_EXPLORER_FRAME_SIZING_CHECK"))=="true") {
@@ -304,6 +310,8 @@ deploy_swc_site <- function(
     swc_timing_run("Record synopsis publication","publication-metadata",commit_conditions_synopsis_publication(destination))
     if(tolower(Sys.getenv("SWC_HOME_IMPACTS"))=="true")
       swc_timing_run("Record Home impact publication","publication-metadata",commit_home_impact_daily(destination))
+    if(tolower(Sys.getenv("SWC_REGIONAL_PRECIPITATION"))=="true")
+      swc_timing_run("Record regional precipitation publication","publication-metadata",commit_regional_precipitation_daily(destination))
     message("Site sync complete: ", destination)
   }
   invisible(list(destination = destination, dry_run = dry_run, delete = delete,

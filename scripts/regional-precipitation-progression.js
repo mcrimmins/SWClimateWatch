@@ -33,8 +33,9 @@ if(typeof document!=='undefined'){
    el('png').href=`figures/${region}-${season}.png`;el('png').textContent=`Download latest-year (${Math.max(...data.years)}) PNG`;
  }
  [...data.years].sort((a,b)=>b-a).forEach(year=>el('year').append(new Option(String(year),year)));
- el('cutoff').textContent=`Cached PRISM through ${data.cutoff}. Local pilot; no downloads or publication. AZ/NM are area-weighted regional averages, not station averages.`;
+ el('cutoff').textContent=`PRISM through ${data.cutoff}. ${data.operational?'':'Local pilot; no downloads or publication. '}AZ/NM are area-weighted regional averages, not station averages.`;
  ['region','season','year'].forEach(id=>el(id).onchange=draw);el('day').oninput=()=>detail(Number(el('day').value));
  svg.onpointermove=e=>{if(!current)return;const rect=svg.getBoundingClientRect();detail(Math.round(((e.clientX-rect.left)*1000/rect.width-75)*(current.ref.md.length-1)/890));};
  el('csv').onclick=()=>{const {ref,curve}=current;const rows=[['date','region','season','ending_year','observed_cumulative_inches','reference_mean_inches','p25_inches','p75_inches','reference_seasons'],...ref.md.map((md,i)=>[curve.dates[i]||md,el('region').value,el('season').value,curve.year,curve.observed[i],ref.mean[i],ref.p25[i],ref.p75[i],ref.n[i]])];const url=URL.createObjectURL(new Blob([Progression.csv(rows)],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download=`regional-precipitation-${el('region').value}-${el('season').value}-${curve.year}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};draw();
+ if(data.operational&&window.parent!==window){const resize=()=>window.parent.postMessage({kind:'swc-regional-progression-height',height:Math.ceil(document.querySelector('main').getBoundingClientRect().height)},location.protocol==='file:'?'*':location.origin);if(typeof ResizeObserver!=='undefined')new ResizeObserver(resize).observe(document.querySelector('main'));window.addEventListener('resize',resize);document.addEventListener('toggle',resize,true);resize();}
 }
