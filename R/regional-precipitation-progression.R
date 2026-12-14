@@ -114,9 +114,18 @@ progress_plot <- function(payload,region,season,year,path,operational=FALSE) {
     ggplot2::geom_line(ggplot2::aes(y=observed),colour="#087f8c",linewidth=1.1,na.rm=TRUE)+
     ggplot2::scale_x_continuous(breaks=ticks,labels=labels)+ggplot2::scale_y_continuous(limits=c(0,NA),expand=ggplot2::expansion(mult=c(0,.05)))+
     ggplot2::labs(title=paste(c(AZNM="Arizona + New Mexico",AZ="Arizona",NM="New Mexico")[[region]],acis_precipitation_seasons[[season]]$label,year,sep=" | "),
-      subtitle=paste("Cached through",payload$cutoff,"|",if(curve$state=="NOT_STARTED")"Season not yet started |"else"","Reference: seasons ending 1991-2020"),x=NULL,y="Cumulative regional mean precipitation (inches)",
-      caption=paste0("Teal: selected year. Dashed: reference mean. Shading: 25th-75th percentiles. Area-weighted PRISM",if(operational)"."else"; local pilot."))+
-    ggplot2::theme_minimal(base_size=11)+ggplot2::theme(plot.title=ggplot2::element_text(face="bold",colour="#263e48"))
+      subtitle="Reference: seasons ending 1991-2020",x=NULL,y="Cumulative regional mean precipitation (inches)",
+      caption=paste(c(
+        "Teal: selected year. Dashed: reference mean. Shading: middle 50%.",
+        paste0("Cached through ",payload$cutoff,". Area-weighted regional means; missing days stop accumulation.",
+          if(curve$state=="NOT_STARTED")" Season not yet started."else if(!operational)" Local pilot."else""),
+        "Data: PRISM Climate Group via RCC-ACIS | Climate Science Applications Program, University of Arizona",
+        "Southwest Climate Watch | cales.arizona.edu/climate/watch/"),collapse="\n"))+
+    ggplot2::theme_minimal(base_size=11)+ggplot2::theme(
+      plot.title=ggplot2::element_text(face="bold",colour="#263e48"),
+      plot.caption.position="plot",
+      plot.margin=ggplot2::margin(t=6,r=10,b=6,l=20),
+      plot.caption=ggplot2::element_text(hjust=0,size=8,colour="#526871",lineheight=1.15,margin=ggplot2::margin(t=10)))
   ragg::agg_png(path,width=1600,height=900,res=160,background="white");on.exit(grDevices::dev.off(),add=TRUE);print(p)
 }
 progress_html <- function(payload,operational=FALSE) {
