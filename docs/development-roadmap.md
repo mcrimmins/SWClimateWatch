@@ -1141,6 +1141,7 @@ those pages are next refreshed.
 | Conditions synopsis / daily text summary (requested November 4, 2026) | Confirmed live November 9, including seasonal snow highlights and dated evidence links for quantitative selected bullets. Matching seven-day temperature maps and resource-integrity checks are included. Retain routine seasonal/source monitoring; AI remains deferred. See [implemented scope](conditions-synopsis-scope.md). | Complete; monitor |
 | Recent-period weather means and anomalies (requested November 2, 2026) | 7-/30-day circulation/moisture means, daily updates and automatic retries are confirmed live November 12. Monitor runtime, revisions and source gaps. Calendar-matched anomaly baselines remain a separate feasibility/methods task. | Means/retries complete; anomalies deferred |
 | Station water-year precipitation curves (requested November 1, 2026) | Live November 4 for 62 records: current cumulative precipitation, historical-year selection, WY1991-2020 mean and middle-50% band, record bounds, closest progression and interactive inspection. Historical/reference caches support daily builds. Review production cache timing; optional background curves remain deferred. | Live; monitor |
+| Expanded Station Conditions summary periods (colleague request, December 15, 2026) | User accepted the local Monsoon/Water-year presets and reference reuse. All 62 stations/434 rows passed; repeat laptop new-day/replay measurements were 38.05/14.19 seconds with zero requests and exact-control agreement. Prepare an isolated staging trial and workload benchmark from VM caches; no cache transfer or daily opt-in. | Local accepted; staging testing prepared |
 | Historical seasonal and water-year time series (requested November 1, 2026) | Water-year, cool-season and monsoon station histories are confirmed live. Completed-year totals and a supported normal line reuse the cumulative-history catalog; the hatched current season-to-date bar is excluded from full-year comparisons. Regional summaries remain separate. | Station histories complete; monitor |
 | Historical odds of reaching precipitation thresholds (requested November 1, 2026) | Pilot CW3E-style climatological probabilities of reaching fractions of full water-year normal given precipitation already observed. Validate Southwest seasonality, historical samples and uncertainty; benchmark cached historical remainder distributions before selecting monthly or daily updates and maps. | Moderate-large; methods validation first |
 | Google Analytics (requested November 1, 2026) | Tag G-XS7RFBPW01 is included in the confirmed production release, gated to the production hostname/path and top-level views. Local/staging exclusions and embedded deduplication tested; GA4 Realtime collection still needs confirmation. See site-analytics.md. Custom interaction events remain deferred. | Collection verification pending |
@@ -1349,6 +1350,69 @@ with documented coverage, ties, leap-day and missing/flagged-value rules.
 Accumulated precipitation reports are ineligible as individual daily records.
 Fixed stations and ThreadEx histories keep their identities. The completed
 monthly climatology section shares the cached-observation screening principles.
+
+### Expanded Station Conditions summary periods: requested December 15, 2026
+
+A colleague requested more timescales in the main Station Conditions summary
+selector, which currently offers 7, 30 and 90 days, 6 months and 12 months.
+This extends the station map and linked summaries; the existing selected-station
+seasonal-history charts are already complete and remain a separate view.
+
+Scope narrowed by the user December 15: retain the existing rolling periods
+and add only two named presets:
+
+- **Monsoon:** June 15–September 30, consistent with existing station seasonal
+  histories and regional precipitation progression. During monsoon, summarize
+  through the verified snapshot; otherwise use the most recent completed
+  monsoon, clearly labeled with its year and actual dates.
+- **Water year:** October 1–September 30, summarized from the October 1 that
+  starts the verified snapshot's current water year through that snapshot.
+  Label the unfinished period as water year to date.
+
+Use the verified station snapshot to select the season and available endpoint,
+rather than the wall-clock date. Show explicit start/end dates and day counts;
+a completed monsoon ends September 30 even if the snapshot is later. Handle
+October–December water-year naming correctly. Additional rolling intervals,
+cool season, month-to-date and calendar-year-to-date presets are outside this
+increment.
+
+Apply the same selected interval to map colors/labels, the station table,
+popups, selected-station summary metrics and CSV exports. Scope compatible
+precipitation, temperature and departure/reference calculations; references
+must match the observed interval, with supported samples shown and incomplete
+coverage kept distinct from zero. Reuse cached station observations and
+seasonal/reference catalogs, assess retained-history coverage and benchmark
+all 62 stations before adding daily workload or new source requests. Any custom
+start/end picker is a separate follow-up unless needed after preset review.
+
+December 15 implementation increment: build an isolated cached-data local pilot
+with the two presets and retained rolling options; validate endpoint consistency,
+reference windows, leap days, coverage and selected-period exports. Measure the
+added summary calculations across the 62 stations before staging. See
+[local build, workload and review commands](station-summary-presets-pilot.md).
+Local acceptance, staging and daily integration remain pending; standard station
+controls and daily settings are not changed by this pilot.
+Local evidence: November 3 cached snapshot, 62 stations, 434 rows, zero requests;
+28 R assertions and three generated-browser/CSV checks passed, together with
+248 independent new-preset metric checks and baseline/daily-detail comparisons.
+Fresh added computation was 564.39 seconds on the laptop. This is not a VM
+runtime estimate; review caching/reference reuse before enabling daily work.
+December 15 reuse follow-up: separate historical indices from observed-period
+summaries. Completed monsoon survives a later append; water year advances
+without rebuilding references. The November 2 → November 3 cached benchmark
+took 27.97 seconds for all 62 stations (all reference and monsoon entries reused),
+with 9.48-second replay and zero requests. Outputs matched the original fresh
+control, and 37 additional R assertions covered reuse, revisions, corrupt cache
+fallback and full season/leap-boundary rows. The optimized preview retained all
+434 rows and passed control/CSV checks. See
+[reuse measurements and local commands](station-summary-presets-reuse.md).
+Standard staging acceptance and daily integration remain pending.
+The user subsequently accepted the local reuse preview and requested an
+isolated staging trial with VM workload checks. Prepare it from the VM's own
+station caches at the accepted cached station date, with no laptop cache
+transfer or automatic daily opt-in. Staging acceptance and standard daily
+integration remain pending. See
+[staging commands and workload checks](station-summary-presets-staging.md).
 
 ### 2. Monthly station climatology - complete; extensions remain scoped
 

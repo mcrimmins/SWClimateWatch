@@ -1,0 +1,27 @@
+source("scripts/validate-station-summary-presets-reuse.R")
+preview_out<-getOption("swc.station.presets.reuse.preview","data/diagnostics/station-summary-presets-reuse-preview")
+preview_inputs<-read.csv(file.path(preview_out,"input-checksums.csv"),stringsAsFactors=FALSE)
+stopifnot(identical(unname(tools::md5sum(preview_inputs$path)),preview_inputs$md5))
+preview_files<-read.csv(file.path(preview_out,"release-checksums.csv"),stringsAsFactors=FALSE)
+stopifnot(identical(unname(vapply(file.path(preview_out,preview_files$path),function(p)digest::digest(file=p,algo="sha256",serialize=FALSE),character(1))),preview_files$sha256))
+preview_model<-readRDS(file.path(preview_out,"model.rds"))
+verified<-readRDS(file.path(out,"verified-model.rds"))
+stopifnot(preview_model$as_of==verified$target)
+actual<-preview_model$rows[preview_model$rows$period%in%c("monsoon","water_year"),]
+expected<-verified$control[match(paste(actual$uid,actual$period),paste(verified$control$uid,verified$control$period)),names(actual),drop=FALSE]
+rownames(actual)<-rownames(expected)<-NULL
+stopifnot(isTRUE(all.equal(actual,expected,tolerance=1e-10)))
+control_path<-inputs$path[basename(inputs$path)=="model.rds"]
+stopifnot(length(control_path)==1L)
+control_model<-readRDS(control_path)
+actual<-preview_model$baseline
+expected<-control_model$baseline[match(paste(actual$uid,actual$period),paste(control_model$baseline$uid,control_model$baseline$period)),names(actual),drop=FALSE]
+rownames(actual)<-rownames(expected)<-NULL
+stopifnot(isTRUE(all.equal(actual,expected,tolerance=1e-10)))
+csv<-read.csv(file.path(preview_out,"viewer/station-explorer-data.csv"),stringsAsFactors=FALSE)
+stopifnot(isTRUE(all.equal(preview_model$rows,csv[,names(preview_model$rows)],tolerance=1e-10,check.attributes=FALSE)))
+source("scripts/find-streamflow-test-node.R")
+stopifnot(system2(find_streamflow_test_node(),c("scripts/test-station-summary-presets-pilot.cjs",shQuote(file.path(preview_out,"viewer"))))==0L)
+options(swc.station.presets.output=preview_out)
+station_summary_presets_verified<-list(directory=normalizePath(preview_out,winslash="/",mustWork=TRUE),seal=unname(tools::md5sum(file.path(preview_out,"release-checksums.csv"))))
+cat("PASS: optimized preview, all 434 rows, unchanged baseline and independently validated fresh preset controls agree.\n")

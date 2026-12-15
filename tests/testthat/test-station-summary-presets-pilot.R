@@ -1,0 +1,52 @@
+source(testthat::test_path("..","..","R","station-summary-presets-pilot.R"))
+testthat::test_that("season selection respects exact boundaries and labels", {
+  w<-station_preset_window("2026-06-14","monsoon")
+  testthat::expect_equal(as.character(c(w$start,w$end)),c("2025-06-15","2025-09-30"))
+  testthat::expect_identical(w$state,"COMPLETE")
+  w<-station_preset_window("2026-06-15","monsoon")
+  testthat::expect_equal(w$days,1L);testthat::expect_identical(w$state,"TO_DATE")
+  w<-station_preset_window("2026-09-30","monsoon")
+  testthat::expect_equal(w$days,108L);testthat::expect_identical(w$state,"COMPLETE")
+  w<-station_preset_window("2026-10-01","water_year")
+  testthat::expect_equal(as.character(w$start),"2026-10-01");testthat::expect_equal(w$year,2027L);testthat::expect_equal(w$days,1L)
+  testthat::expect_equal(station_preset_window("2024-09-30","water_year")$days,366L)
+  testthat::expect_equal(station_preset_window("2024-02-29","water_year")$days,152L)
+})
+testthat::test_that("preset references match endpoints, include leap years and exclude later years", {
+  context<-station_presets_context(TRUE)
+  dates<-seq(as.Date("1980-10-01"),as.Date("2026-12-31"),by="day")
+  daily<-do.call(rbind,lapply(c("pcpn","maxt","mint"),function(v)data.frame(date=dates,variable=v,numeric_value=if(v=="pcpn")1 else if(v=="maxt")80 else 40,observed=TRUE,flag="",source="fixture",trace=FALSE,accumulated=FALSE)))
+  samples<-context$acis_station_reference_windows(daily,"pcpn",as.Date("2024-02-29"),period="water_year")
+  testthat::expect_equal(nrow(samples),43L)
+  testthat::expect_true(all(samples$year<2024L))
+  leap<-samples$year%%4L==0L
+  testthat::expect_true(all(samples$value[leap]==152));testthat::expect_true(all(samples$value[!leap]==151))
+  samples<-context$acis_station_reference_windows(daily,"pcpn",as.Date("2026-09-30"),period="monsoon")
+  testthat::expect_true(all(samples$value==108));testthat::expect_true(all(samples$year<2026))
+  daily$numeric_value[daily$date=="2025-07-01"&daily$variable=="pcpn"]<-NA_real_
+  samples<-context$acis_station_reference_windows(daily,"pcpn",as.Date("2026-09-30"),period="monsoon")
+  testthat::expect_false(2025L%in%samples$year)
+  testthat::expect_identical(station_presets_context()$acis_station_explorer_periods,c("7day","30day","90day","6month","12month"))
+})
+testthat::test_that("preview adapters require known anchors and select the true endpoint", {
+  project<-testthat::test_path("..","..")
+  js<-paste(readLines(file.path(project,"scripts/station-explorer-assets/explorer.js")),collapse="\n")
+  adapted<-station_presets_browser(js)
+  testthat::expect_match(adapted,"period.end || payload.as_of",fixed=TRUE)
+  testthat::expect_match(adapted,"station.period_end || station.as_of",fixed=TRUE)
+  testthat::expect_match(adapted,"for (const p of payload.periods)",fixed=TRUE)
+  testthat::expect_error(station_presets_browser("changed template"),"adapter needs review")
+})
+
+testthat::test_that("completed monsoon totals exclude later observations and retain zero and missing distinctions", {
+  context<-station_presets_context(TRUE);dates<-seq(as.Date("2026-06-01"),as.Date("2026-12-14"),by="day")
+  daily<-data.frame(date=dates,variable="pcpn",numeric_value=ifelse(dates>"2026-09-30",99,1),observed=TRUE,flag="",source="fixture",trace=FALSE,accumulated=FALSE)
+  w<-station_preset_window("2026-12-14","monsoon")
+  total<-context$acis_station_window_metric(daily,"pcpn",w$end,w$days)
+  testthat::expect_equal(total$value,108);testthat::expect_identical(total$status,"AVAILABLE")
+  daily$numeric_value[daily$date=="2026-07-01"]<-0
+  testthat::expect_equal(context$acis_station_window_metric(daily,"pcpn",w$end,w$days)$value,107)
+  daily$numeric_value[daily$date=="2026-07-01"]<-NA_real_
+  total<-context$acis_station_window_metric(daily,"pcpn",w$end,w$days)
+  testthat::expect_true(is.na(total$value));testthat::expect_identical(total$status,"INCOMPLETE")
+})

@@ -20,3 +20,4 @@ scripts/test-home-impact-staging.sh text eol=lf
 scripts/test-home-impact-daily-staging.sh text eol=lf
 scripts/test-regional-precipitation-staging.sh text eol=lf
 scripts/test-regional-precipitation-daily-staging.sh text eol=lf
+scripts/test-station-summary-presets-staging.sh text eol=lf
