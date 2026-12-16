@@ -3,6 +3,37 @@
 December 15, 2026: isolated staging accepted; standard daily integration is
 prepared for testing. Production promotion remains pending.
 
+December 16 follow-up: the December 15 full staging run published all 62
+stations/seven periods/434 rows, with zero added requests and 61.743 seconds
+for first-time references. Post-publication browser checks caught a real
+integration error: the final history overlay recopied the stock browser assets
+and rebuilt the HTML, dropping the preset controls and interval-aware CSV/chart
+logic. Standard daily acceptance is still pending; the failure did not reach
+the persistent staging-flag update. Both history-overlay paths now reapply
+preset assets, and pre-upload checks reject stock or mismatched assets even
+when source/rendered copies agree. Regression checks exercise repeated actual
+history refreshes, baseline behavior and preservation of the last success record.
+
+### Recovery of the completed December 15 run
+
+Commit the explicit `scripts/station-summary-presets-overlay-fix-files.txt`
+manifest, fetch/check out that exact hash on staging under its daily lock, then:
+
+```bash
+bash -n scripts/recover-station-summary-presets-daily-staging.sh &&
+bash scripts/recover-station-summary-presets-daily-staging.sh 2026-12-15
+```
+
+This verifies the original live-run date for streamflow/flood/wildfire, repairs
+the completed station snapshot's browser overlay without recalculating its
+summary rows or reference cache, and performs a cached site-only render,
+validation and publication. Browser checks run before and after publication.
+Home/synopsis/regional publication checks use the recovery publication date;
+their underlying observed cutoff remains explicit. Production HEAD/settings,
+the original workload report and both archive seals must remain unchanged.
+Only after every acceptance check passes is the staging flag persisted.
+No cache transfer or repeated full daily refresh is required for this repair.
+
 `SWC_STATION_SUMMARY_PRESETS=true` adds Monsoon (June 15–September 30,
 season to date or latest completed season) and Water year (October 1 through
 the verified snapshot) to the standard station build. The original five periods

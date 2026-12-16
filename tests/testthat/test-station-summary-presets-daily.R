@@ -46,7 +46,14 @@ testthat::test_that("standard integration retains baseline, missing data and reu
   rendered <- file.path(publication_root,"site/_site/stations")
   dir.create(source_dir,recursive=TRUE);dir.create(rendered,recursive=TRUE)
   context$write_acis_station_explorer_prototype(rows,source_dir)
-  cat('\n<script src="station-history-tabs.js"></script>',file=file.path(source_dir,"index.html"),append=TRUE)
+  source("R/station-history-integration.R",local=context)
+  # Reproduce the final daily history overlay, including a repeated refresh.
+  for(pass in 1:2) {
+    context$station_history_refresh_assets(source_dir,source_dir)
+    testthat::expect_true(station_daily_preset_validate_assets(source_dir))
+    testthat::expect_match(paste(readLines(file.path(source_dir,"index.html")),collapse="\n"),
+      'src="station-history-tabs.js"',fixed=TRUE)
+  }
   dir.create(file.path(source_dir,"station-details"));dir.create(file.path(source_dir,"seasonal"))
   for(uid in stations$uid)writeLines("{}",file.path(source_dir,"station-details",paste0(uid,".json")))
   writeLines("fixture",file.path(source_dir,"seasonal/index.html"))
@@ -59,6 +66,15 @@ testthat::test_that("standard integration retains baseline, missing data and reu
   success <- station_daily_presets_success_path(destination,publication_root)
   testthat::expect_true(file.exists(success))
   sealed <- readBin(success,"raw",n=file.info(success)$size)
+  # Matching stale files on BOTH sides must also fail before publication.
+  for(target in c(source_dir,rendered))file.copy("scripts/station-explorer-assets/station-chart-tools.js",
+    file.path(target,"station-chart-tools.js"),overwrite=TRUE)
+  testthat::expect_error(commit_station_daily_presets(dirname(rendered),destination,publication_root),"browser assets")
+  testthat::expect_identical(readBin(success,"raw",n=file.info(success)$size),sealed)
+  for(target in c(source_dir,rendered)) {
+    exports <- station_presets_exports(paste(readLines("scripts/station-explorer-assets/station-chart-tools.js"),collapse="\n"))
+    writeLines(exports,file.path(target,"station-chart-tools.js"))
+  }
   cat("tamper",file=file.path(rendered,"explorer.js"),append=TRUE)
   testthat::expect_error(commit_station_daily_presets(dirname(rendered),destination,publication_root))
   testthat::expect_identical(readBin(success,"raw",n=file.info(success)$size),sealed)

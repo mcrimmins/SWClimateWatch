@@ -1,0 +1,10 @@
+.gitattributes
+R/station-history-integration.R
+R/station-summary-presets-daily.R
+tests/testthat/test-station-summary-presets-daily.R
+scripts/repair-station-summary-presets-staging.R
+scripts/test-station-summary-presets-daily.R
+scripts/recover-station-summary-presets-daily-staging.sh
+scripts/station-summary-presets-overlay-fix-files.txt
+docs/station-summary-presets-daily.md
+docs/development-roadmap.md

@@ -1427,6 +1427,13 @@ production promotion remain pending. The staging runner enables the persistent
 staging flag only after the complete daily release checks pass. See
 [standard daily integration and workload checks](station-summary-presets-daily.md).
 
+December 16 staging follow-up: the December 15 full daily cycle published 434
+rows/62 stations with zero added requests and a 61.743-second cold reference
+build. Browser checks then caught the history overlay replacing preset controls
+and date-aware CSV/chart assets. Standard acceptance remains pending. Both
+overlay paths now preserve presets, with stricter pre-upload browser checks and
+a cached site-only recovery for the completed run; production is unchanged.
+
 ### 2. Monthly station climatology - complete; extensions remain scoped
 
 Confirmed live November 12 after local and VM staging review. The collapsed

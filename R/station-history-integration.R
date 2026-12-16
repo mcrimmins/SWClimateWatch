@@ -22,6 +22,16 @@ station_history_page_payload <- function(path) {
   xml2::xml_text(xml2::xml_find_first(document, "//script[@id='explorer-data']"))
 }
 
+station_history_summary_preset_assets <- function(root, payload) {
+  periods <- jsonlite::fromJSON(payload)$periods$id
+  if (any(periods %in% c("monsoon", "water_year"))) {
+    context <- new.env(parent=globalenv())
+    source("R/station-summary-presets-daily.R",local=context)
+    context$station_daily_preset_assets(root)
+  }
+  invisible(root)
+}
+
 station_history_refresh_assets <- function(source_dir, root) {
   copied <- station_history_copy(c("explorer.js", "explorer.css", "station-chart-tools.js", "temperature-normals.js", "temperature-normals.css", "monthly-climatology.js", "monthly-climatology.css"), "scripts/station-explorer-assets", root)
   payload <- station_history_page_payload(file.path(source_dir, "index.html"))
@@ -32,6 +42,7 @@ station_history_refresh_assets <- function(source_dir, root) {
   html <- sub('<script src="explorer.js"', '<script src="station-history-tabs.js" defer></script><script src="explorer.js"', html, fixed = TRUE)
   html <- sub('</head>', '<link rel="stylesheet" href="station-history-tabs.css"></head>', html, fixed = TRUE)
   writeLines(html, file.path(root, "index.html"), useBytes = TRUE)
+  station_history_summary_preset_assets(root,payload)
   copied <- copied + station_history_copy(c("station-history-tabs.js", "station-history-tabs.css"), "scripts/station-custom-dates-assets", root)
   copied + station_history_copy(c("index.html", "model.js", "worker.js", "app.js", "styles.css"), "scripts/station-custom-dates-assets", file.path(root, "custom-history"))
 }
@@ -130,6 +141,7 @@ build_station_history_integration_full <- function(
   html <- sub('<script src="explorer.js"', '<script src="station-history-tabs.js" defer></script><script src="explorer.js"', html, fixed = TRUE)
   html <- sub('</head>', '<link rel="stylesheet" href="station-history-tabs.css"></head>', html, fixed = TRUE)
   writeLines(html, file.path(root, "index.html"), useBytes = TRUE)
+  station_history_summary_preset_assets(root,payload)
   copied <- copied + station_history_copy(c("station-history-tabs.js", "station-history-tabs.css"), "scripts/station-custom-dates-assets", root)
   custom <- file.path(root, "custom-history"); dir.create(custom, showWarnings = FALSE)
   # The embedded and standalone modes share one implementation and worker.

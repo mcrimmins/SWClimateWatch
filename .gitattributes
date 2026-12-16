@@ -22,3 +22,4 @@ scripts/test-regional-precipitation-staging.sh text eol=lf
 scripts/test-regional-precipitation-daily-staging.sh text eol=lf
 scripts/test-station-summary-presets-staging.sh text eol=lf
 scripts/test-station-summary-presets-daily-staging.sh text eol=lf
+scripts/recover-station-summary-presets-daily-staging.sh text eol=lf

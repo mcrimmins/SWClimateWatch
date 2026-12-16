@@ -74,10 +74,27 @@ station_daily_preset_assets <- function(directory) {
   invisible(directory)
 }
 
+station_daily_preset_validate_assets <- function(directory) {
+  read <- function(path)paste(readLines(path,warn=FALSE,encoding="UTF-8"),collapse="\n")
+  expected_js <- station_presets_browser(read("scripts/station-explorer-assets/explorer.js"))
+  expected_js <- gsub('../../acis-stations/station-explorer-prototype/seasonal/index.html?',
+    'seasonal/index.html?',expected_js,fixed=TRUE)
+  expected_exports <- station_presets_exports(read("scripts/station-explorer-assets/station-chart-tools.js"))
+  if(!identical(read(file.path(directory,"explorer.js")),expected_js) ||
+     !identical(read(file.path(directory,"station-chart-tools.js")),expected_exports))
+    stop("Station preset browser assets were replaced or differ from the supported templates; publication stopped.")
+  html <- read(file.path(directory,"index.html"))
+  if(!all(vapply(c('value="monsoon"','value="water_year"'),grepl,logical(1),x=html,fixed=TRUE)))
+    stop("Station preset controls are missing; publication stopped.")
+  invisible(TRUE)
+}
+
 station_daily_presets_publication <- function(output_dir, destination, root=".") {
   stopifnot(destination %in% paste0("s3://cales-climate-reports/climate/",c("watch/","watch-staging/")))
   source_dir <- file.path(root,"site/stations")
   rendered <- file.path(output_dir,"stations")
+  station_daily_preset_validate_assets(source_dir)
+  station_daily_preset_validate_assets(rendered)
   rows <- read.csv(file.path(source_dir,"station-explorer-data.csv"),stringsAsFactors=FALSE)
   station_daily_preset_validate_rows(rows)
   files <- c("index.html","explorer.js","station-chart-tools.js","station-explorer-data.csv",

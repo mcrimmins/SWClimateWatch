@@ -1,0 +1,17 @@
+# Rebuild browser assets around the completed staging snapshot; no observations refreshed.
+stopifnot(Sys.getenv("SWC_S3_DESTINATION")=="s3://cales-climate-reports/climate/watch-staging/")
+source("scripts/load-daily-publish.R")
+context <- swc_daily_publish_station_context()
+source_dir <- "data/diagnostics/acis-stations/station-explorer-prototype"
+paths <- file.path(c(source_dir,"site/stations","site/_site/stations"),"station-explorer-data.csv")
+stopifnot(all(file.exists(paths)),length(unique(unname(tools::md5sum(paths))))==1L)
+rows <- read.csv(paths[1L],stringsAsFactors=FALSE)
+module <- context$swc_station_presets_module()
+module$station_daily_preset_validate_rows(rows)
+before <- unname(tools::md5sum(paths[1:2]))
+context$station_history_refresh_assets(source_dir,source_dir)
+module$station_daily_preset_validate_assets(source_dir)
+context$swc_station_beta_stage(source_dir=source_dir)
+stopifnot(identical(unname(tools::md5sum(paths[1:2])),before))
+module$station_daily_preset_validate_assets("site/stations")
+message("PASS: repaired staging station browser assets; all 434 summary rows and observation caches retained. No refresh or upload.")
