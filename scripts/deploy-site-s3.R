@@ -262,6 +262,10 @@ deploy_swc_site <- function(
     swc_timing_run("Validate regional precipitation","validation",validate_regional_precipitation_daily(output_dir,destination))
   }
   output_dir <- normalizePath(output_dir, winslash = "/", mustWork = TRUE)
+  if(tolower(Sys.getenv("SWC_STATION_SUMMARY_PRESETS"))=="true") {
+    source("R/station-summary-presets-daily.R",local=TRUE)
+    swc_timing_run("Validate station summary presets","validation",station_daily_presets_publication(output_dir,destination))
+  }
   if (!is.null(extra_validation)) swc_timing_run("Extra publication validations","validation",extra_validation(output_dir))
   if(tolower(Sys.getenv("SWC_EXPLORER_FRAME_SIZING_CHECK"))=="true") {
     source("R/explorer-frame-sizing.R",local=TRUE)
@@ -308,6 +312,8 @@ deploy_swc_site <- function(
     message("Dry run complete; no S3 objects were changed.")
   } else {
     swc_timing_run("Record synopsis publication","publication-metadata",commit_conditions_synopsis_publication(destination))
+    if(tolower(Sys.getenv("SWC_STATION_SUMMARY_PRESETS"))=="true")
+      swc_timing_run("Record station preset publication","publication-metadata",commit_station_daily_presets(output_dir,destination))
     if(tolower(Sys.getenv("SWC_HOME_IMPACTS"))=="true")
       swc_timing_run("Record Home impact publication","publication-metadata",commit_home_impact_daily(destination))
     if(tolower(Sys.getenv("SWC_REGIONAL_PRECIPITATION"))=="true")

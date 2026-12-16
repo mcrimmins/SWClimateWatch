@@ -37,8 +37,11 @@ swc_station_beta_snapshot <- function(directory) {
       length(unique(rows$as_of)) != 1L ||
       is.na(as.Date(rows$as_of[[1L]])) ||
       anyDuplicated(rows[c("uid", "period")]) ||
-      !setequal(unique(rows$period), acis_station_explorer_periods))
+      !(setequal(unique(rows$period), acis_station_explorer_periods) ||
+        setequal(unique(rows$period), c(acis_station_explorer_periods, "monsoon", "water_year"))))
     stop("Station snapshot has invalid data or period coverage.", call. = FALSE)
+  if (any(rows$period %in% c("monsoon", "water_year")))
+    swc_station_presets_module()$station_daily_preset_validate_rows(rows)
   details <- file.path(directory, "station-details",
                        paste0(unique(rows$uid), ".json"))
   if (!all(file.exists(details)) || any(file.info(details)$size <= 0))

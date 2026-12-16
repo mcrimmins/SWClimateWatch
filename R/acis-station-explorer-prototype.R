@@ -811,9 +811,11 @@ write_acis_station_explorer_prototype <- function(
                  attribution = paste0(
                    "&copy; <a href=\"https://www.openstreetmap.org/copyright\" ",
                    "target=\"_blank\" rel=\"noopener\">OpenStreetMap contributors</a>")),
-               periods = lapply(acis_station_explorer_periods, function(period) {
-                 window <- acis_station_period_dates(rows$as_of[[1L]], period)
+               periods = lapply(unique(rows$period), function(period) {
+                 preset <- period %in% c("monsoon", "water_year")
+                 window <- if (preset) swc_station_presets_module()$station_preset_window(rows$as_of[[1L]], period) else acis_station_period_dates(rows$as_of[[1L]], period)
                  list(id = period, start = as.character(window$start),
+                      end = as.character(window$end), label = if (preset) window$label else NULL,
                       days = window$days)
                }),
                stations = display_rows,
@@ -832,6 +834,9 @@ write_acis_station_explorer_prototype <- function(
   template <- paste0(parts[[1L]], json, parts[[2L]])
   path <- file.path(output_dir, "index.html")
   writeLines(enc2utf8(template), path, useBytes = TRUE)
+  if (!("monsoon" %in% acis_station_explorer_periods) &&
+      any(rows$period %in% c("monsoon", "water_year")))
+    swc_station_presets_module()$station_daily_preset_assets(output_dir)
   path
 }
 
@@ -871,6 +876,9 @@ build_acis_station_explorer_prototype <- function(
     stop("Invalid station explorer page date.")
   }
   rows <- swc_timing_run("station.period_summaries","station-total",acis_station_explorer_rows(stations, as_of, cache_dir, cached))
+  if (identical(tolower(Sys.getenv("SWC_STATION_SUMMARY_PRESETS")), "true"))
+    rows <- swc_timing_run("station.summary_presets", "station-summary-presets",
+      swc_station_presets_module()$station_daily_preset_rows(stations, cached, as_of, rows))
   details <- swc_timing_run("station.chart_details","station-total",write_acis_station_explorer_details(
     stations, cached, as_of, output_dir))
   if (!exists("write_acis_station_seasonal_site", mode="function"))
@@ -878,4 +886,11 @@ build_acis_station_explorer_prototype <- function(
   swc_timing_run("station.seasonal_plots","station-seasonal",write_acis_station_seasonal_site(stations, cached, as_of, output_dir))
   page <- swc_timing_run("station.write_initial_page","station-page",write_acis_station_explorer_prototype(rows, output_dir))
   list(page = page, detail_paths = details, rows = rows, as_of = as.Date(as_of))
+}
+
+# Load the accepted reuse engine privately; it never changes the five-period calculator.
+swc_station_presets_module <- function() {
+  context <- new.env(parent = globalenv())
+  source(file.path("R", "station-summary-presets-daily.R"), local = context)
+  context
 }

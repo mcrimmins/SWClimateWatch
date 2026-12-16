@@ -1,0 +1,16 @@
+.gitattributes
+R/acis-station-explorer-prototype.R
+R/acis-station-publication-audit.R
+R/acis-station-site.R
+R/station-summary-presets-daily.R
+scripts/deploy-site-s3.R
+scripts/production.env.example
+scripts/check-station-summary-presets-daily.R
+scripts/check-station-summary-presets-standard-cached.R
+scripts/test-station-summary-presets-daily.R
+scripts/test-station-summary-presets-daily-staging.sh
+scripts/station-summary-presets-daily-files.txt
+tests/testthat/test-acis-station-publication-audit.R
+tests/testthat/test-station-summary-presets-daily.R
+docs/development-roadmap.md
+docs/station-summary-presets-daily.md

@@ -37,6 +37,11 @@ testthat::test_that("publication gate separates evidence, availability and revie
                         decision = c("APPROVE", "APPROVE", "EXCLUDE", "CAVEAT"),
                         note = c("", "", "Missing days", "Limited history"))
   audit <- audit_acis_station_publication(rows, quality, checks, reviews)
+  expanded <- rbind(rows, transform(rows,period="monsoon"),transform(rows,period="water_year"))
+  expanded_audit <- audit_acis_station_publication(expanded,quality,checks,reviews)
+  testthat::expect_equal(nrow(expanded_audit$products),36L)
+  testthat::expect_equal(sum(expanded_audit$summary$station_count),36L)
+  testthat::expect_true(all(c("monsoon","water_year") %in% expanded_audit$summary$period))
   testthat::expect_equal(nrow(audit$products), 12L)
   testthat::expect_equal(sum(audit$summary$station_count), 12L)
   testthat::expect_equal(nrow(audit$quality_context), 4L)

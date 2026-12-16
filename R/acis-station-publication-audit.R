@@ -177,13 +177,15 @@ audit_acis_station_publication <- function(rows, quality, checks, reviews = NULL
   products$display_value <- ifelse(
     products$publication_status %in% c("DISPLAY", "DISPLAY_CAUTION"),
     products$value, NA_real_)
-  products <- products[order(match(products$period, acis_station_explorer_periods),
+  periods <- c(acis_station_explorer_periods,
+    setdiff(intersect(c("monsoon", "water_year"), unique(rows$period)), acis_station_explorer_periods))
+  products <- products[order(match(products$period, periods),
                              match(products$metric, acis_station_explorer_map_metrics),
                              products$state, products$name), ]
   rownames(products) <- NULL
   summary <- as.data.frame(table(
     audience = ifelse(products$mapped, "mapped_fixed", "table_only"),
-    period = factor(products$period, levels = acis_station_explorer_periods),
+    period = factor(products$period, levels = periods),
     metric = factor(products$metric, levels = acis_station_explorer_map_metrics),
     publication_status = factor(products$publication_status,
       levels = c("DISPLAY", "DISPLAY_CAUTION", "HIDE_UNAVAILABLE",
@@ -203,15 +205,15 @@ audit_acis_station_publication <- function(rows, quality, checks, reviews = NULL
         current_ok <- !is.na(rows[[paste0(variable, "_status")]]) &
           rows[[paste0(variable, "_status")]] %in% if (variable == "tmean")
             c("AVAILABLE", "NEAR_COMPLETE", "PARTIAL") else "AVAILABLE"
-        data.frame(period = acis_station_explorer_periods,
+        data.frame(period = periods,
                    metric = paste(variable, kind, sep = "_"),
                    comparison = if (kind == "anomaly")
                      "1991-2020 normals" else "prior years",
                    min_years = n,
-                   mapped_current_complete = vapply(acis_station_explorer_periods,
+                   mapped_current_complete = vapply(periods,
                      function(p) sum(rows$period == p & rows$role == "fixed" &
                                        current_ok), integer(1)),
-                   mapped_meeting_threshold = vapply(acis_station_explorer_periods,
+                   mapped_meeting_threshold = vapply(periods,
                      function(p) sum(rows$period == p & rows$role == "fixed" &
                                        current_ok & count), integer(1)))
       }))))))
