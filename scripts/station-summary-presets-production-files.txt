@@ -1,0 +1,10 @@
+.gitattributes
+scripts/prepare-station-summary-presets-production.R
+scripts/check-station-summary-presets-scheduled.R
+scripts/check-station-summary-presets-production.sh
+scripts/test-station-summary-presets-production.R
+tests/testthat/test-station-summary-presets-production.R
+scripts/promote-station-summary-presets-production.sh
+scripts/station-summary-presets-production-files.txt
+docs/station-summary-presets-daily.md
+docs/development-roadmap.md

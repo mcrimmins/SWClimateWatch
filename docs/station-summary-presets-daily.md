@@ -34,6 +34,64 @@ the original workload report and both archive seals must remain unchanged.
 Only after every acceptance check passes is the staging flag persisted.
 No cache transfer or repeated full daily refresh is required for this repair.
 
+### Production promotion and next scheduled-run verification
+
+December 16: the user accepted the recovered standard staging page. Production
+promotion is authorized and prepared; publication and next scheduled-run
+verification remain pending. The explicit commit manifest is
+`scripts/station-summary-presets-production-files.txt`.
+
+Laptop R checks:
+
+```r
+source("scripts/test-station-summary-presets-production.R")
+```
+
+After committing/pushing only that manifest, fetch and check out the exact
+laptop hash in the production checkout under its daily lock, preserving tracked
+generated changes with a stash. Record the previous production HEAD for rollback.
+The promotion wrapper acquires both production and staging locks, so release the
+setup lock before invoking it:
+
+```bash
+bash -n scripts/promote-station-summary-presets-production.sh &&
+bash scripts/promote-station-summary-presets-production.sh
+```
+
+It checks the accepted staging publication and actual browser exports, and
+allows only promotion helpers/tests/documentation to differ from that staging
+commit. It reuses production's current five-period rows, loaded station
+observations, details and history; adds the two preset summaries; screens all
+seven periods; applies the corrected history overlay; then performs a cached
+site-only render/validation/upload. All 62 station identities and the published
+S3 station CSV are verified, along with existing daily products and both archive
+seals. The production config is backed up and the preset flag enabled only after
+all checks pass. The staging checkout/config are retained. An active production
+or staging job causes a stop; retry after it finishes.
+
+**No cache files need transferring.** Production builds its own reference cache
+on first use, then reuses it in subsequent daily updates. The first staging
+reference build took 61.743 seconds; the earlier VM new-day/replay benchmark was
+16.550/5.535 seconds. These are observed engine timings, not runtime guarantees.
+No source observations are refreshed during this promotion.
+
+After the next scheduled daily cycle has finished, run this read-only check:
+
+```bash
+cd /home/crimmins/RProjects/SWClimateWatch
+bash scripts/check-station-summary-presets-production.sh
+```
+
+The checker loads production.env and acquires the daily lock. It requires the
+normal station updater to have started after the saved promotion time, to
+target yesterday's observations on the requested Phoenix run date, and to build
+the workload before success-committed publication. This prevents the manual
+site-only promotion from satisfying the scheduled-run proof. It checks all
+seven periods/434 rows, browser CSV endpoints, matching published station data,
+regional/Home/synopsis updates, 42-gauge/flood context and wildfire. The optional
+first argument selects an explicit completed run date. Stale/pending station
+counts remain visible in the printed normal-update record.
+
 `SWC_STATION_SUMMARY_PRESETS=true` adds Monsoon (June 15–September 30,
 season to date or latest completed season) and Water year (October 1 through
 the verified snapshot) to the standard station build. The original five periods
